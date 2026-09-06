@@ -1,57 +1,31 @@
 <!DOCTYPE html>
-
-<html data-theme="light" lang="zh-Hant">
+<html data-theme="dark" lang="zh-Hant">
 <head>
-<meta charset="utf-8"/>
-<meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
-<meta content="#efe6db" name="theme-color"/>
-<meta content="light dark" name="color-scheme"/>
-<meta content="yes" name="apple-mobile-web-app-capable"/>
-<meta content="default" name="apple-mobile-web-app-status-bar-style"/>
-<meta content="雲匣" name="apple-mobile-web-app-title"/>
-<meta content="雲匣 DriveDock：免後端、直接連線 Google Drive 的跨裝置 PWA 檔案櫃。" name="description"/>
-<meta content="default-src 'self'; script-src 'self' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https:; frame-src https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'" http-equiv="Content-Security-Policy"/>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport">
+<meta content="#0c1627" name="theme-color">
+<meta content="light dark" name="color-scheme">
+<meta content="yes" name="apple-mobile-web-app-capable">
+<meta content="black-translucent" name="apple-mobile-web-app-status-bar-style">
+<meta content="雲匣" name="apple-mobile-web-app-title">
+<meta content="雲匣 DriveDock：免後端、直接連線 Google Drive 的跨裝置 PWA 檔案櫃。" name="description">
+<meta content="default-src 'self'; script-src 'self' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https:; frame-src https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'" http-equiv="Content-Security-Policy">
 <title>雲匣 DriveDock</title>
-<link href="./manifest.webmanifest" rel="manifest"/>
-<link href="./favicon.ico" rel="shortcut icon" type="image/x-icon"/>
-<link href="./favicon-16.png" rel="icon" sizes="16x16" type="image/png"/>
-<link href="./favicon-32.png" rel="icon" sizes="32x32" type="image/png"/>
-<link href="./favicon-48.png" rel="icon" sizes="48x48" type="image/png"/>
-<link href="./icon-192.png" rel="icon" sizes="192x192" type="image/png"/>
-<link href="./apple-touch-icon.png" rel="apple-touch-icon" sizes="180x180"/>
-<link href="./apple-touch-icon-152.png" rel="apple-touch-icon" sizes="152x152"/>
-<link href="./splash-640x1136.png" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" rel="apple-touch-startup-image"/>
-<link href="./splash-750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" rel="apple-touch-startup-image"/>
-<link href="./splash-828x1792.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" rel="apple-touch-startup-image"/>
-<link href="./splash-1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" rel="apple-touch-startup-image"/>
-<link href="./splash-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" rel="apple-touch-startup-image"/>
-<link href="./splash-1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" rel="apple-touch-startup-image"/>
-<link href="./splash-1206x2622.png" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" rel="apple-touch-startup-image"/>
-<link href="./splash-1242x2208.png" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" rel="apple-touch-startup-image"/>
-<link href="./splash-1242x2688.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" rel="apple-touch-startup-image"/>
-<link href="./splash-1284x2778.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" rel="apple-touch-startup-image"/>
-<link href="./splash-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" rel="apple-touch-startup-image"/>
-<link href="./splash-1320x2868.png" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" rel="apple-touch-startup-image"/>
-<link href="./splash-1536x2048.png" media="(device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" rel="apple-touch-startup-image"/>
-<link href="./splash-1620x2160.png" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" rel="apple-touch-startup-image"/>
-<link href="./splash-1640x2360.png" media="(device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" rel="apple-touch-startup-image"/>
-<link href="./splash-1668x2224.png" media="(device-width: 834px) and (device-height: 1112px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" rel="apple-touch-startup-image"/>
-<link href="./splash-1668x2388.png" media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" rel="apple-touch-startup-image"/>
-<link href="./splash-2048x2732.png" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" rel="apple-touch-startup-image"/>
-<link href="https://accounts.google.com" rel="preconnect"/>
-<link href="https://fonts.googleapis.com" rel="preconnect"/>
-<link crossorigin="anonymous" href="https://fonts.gstatic.com" rel="preconnect"/>
-<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600;6..72,700&amp;family=Outfit:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
-<link href="./styles.css" rel="stylesheet"/>
-<script src="./config.js"></script>
-<script src="./app.js" type="module"></script>
+<link href="./manifest.webmanifest?v=3.0.0" rel="manifest">
+<link href="./favicon.ico?v=3.0.0" rel="shortcut icon" type="image/x-icon">
+<link href="./icon-192.png?v=3.0.0" rel="icon" sizes="192x192" type="image/png">
+<link href="./apple-touch-icon.png?v=3.0.0" rel="apple-touch-icon" sizes="180x180">
+<link href="https://accounts.google.com" rel="preconnect">
+<link href="./styles.css?v=3.0.0" rel="stylesheet">
+<script src="./config.js?v=3.0.0"></script>
+<script src="./app.js?v=3.0.0" type="module"></script>
 </head>
 <body>
 <a class="skip-link" href="#main-content">跳到主要內容</a>
 <div class="app-shell">
 <aside aria-label="主要導覽" class="sidebar">
 <a aria-label="雲匣 DriveDock 首頁" class="brand" href="#files">
-<img alt="" height="44" src="./icon-192.png" width="44"/>
+<img alt="" height="44" src="./icon-192.png?v=3.0.0" width="44">
 <span>
 <strong>雲匣</strong>
 <small>DriveDock</small>
@@ -59,24 +33,20 @@
 </a>
 <nav class="side-nav">
 <a aria-current="page" data-route-link="files" href="#files">
-<span aria-hidden="true" class="nav-icon">▤</span>
+<span aria-hidden="true" class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"></path></svg></span>
 <span>檔案</span>
-<small>P0</small>
 </a>
 <a data-route-link="notes" href="#notes">
-<span aria-hidden="true" class="nav-icon">✦</span>
+<span aria-hidden="true" class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6Z M14 3v5h5 M9 12h6 M9 16h6"></path></svg></span>
 <span>備註</span>
-<small>P1</small>
 </a>
 <a data-route-link="photos" href="#photos">
-<span aria-hidden="true" class="nav-icon">▧</span>
+<span aria-hidden="true" class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8" cy="8" r="1.5"></circle><path d="m3 17 5-5 4 4 4-6 5 7"></path></svg></span>
 <span>相片</span>
-<small>P2</small>
 </a>
 <a data-route-link="settings" href="#settings">
-<span aria-hidden="true" class="nav-icon">⚙</span>
+<span aria-hidden="true" class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 3-.7 2.2-2 .9-2.1-.5L3 9l1.6 1.6v2.8L3 15l2.2 3.4 2.1-.5 2 .9L10 21h4l.7-2.2 2-.9 2.1.5L21 15l-1.6-1.6v-2.8L21 9l-2.2-3.4-2.1.5-2-.9L14 3Z"></path><circle cx="12" cy="12" r="3"></circle></svg></span>
 <span>設定</span>
-<small>P3</small>
 </a>
 </nav>
 <div class="sidebar-foot">
@@ -87,15 +57,15 @@
 <div class="app-main">
 <header class="topbar">
 <div class="mobile-brand">
-<img alt="" height="36" src="./icon-192.png" width="36"/>
+<img alt="" height="36" src="./icon-192.png?v=3.0.0" width="36">
 <span><strong>雲匣</strong><small>DriveDock</small></span>
 </div>
 <div class="page-heading">
-<span class="eyebrow" id="page-eyebrow">P0 · GOOGLE DRIVE</span>
+<span class="eyebrow" id="page-eyebrow" hidden="">P0 · GOOGLE DRIVE</span>
 <h1 id="page-title">檔案總覽</h1>
 </div>
 <div class="topbar-actions">
-<span aria-label="目前應用程式版本" class="top-version-badge" id="top-version-badge" title="目前應用程式版本"><span class="top-version-label">目前</span><strong id="top-version-value">V2.9.0</strong></span>
+<span aria-label="目前應用程式版本" class="top-version-badge" id="top-version-badge" title="目前應用程式版本"><span class="top-version-label">目前</span><strong id="top-version-value">V3.0.0</strong></span>
 <span class="sync-pill" id="sync-pill">
 <span aria-hidden="true" class="status-dot"></span>
 <span>Drive 檢查中</span>
@@ -121,55 +91,49 @@
 <section aria-labelledby="files-title" class="page is-active" data-route="files" id="page-files">
 <div class="hero-panel">
 <div>
-<span class="section-kicker">安全直傳至 Google Drive</span>
-<h2 id="files-title">把檔案放進同一個雲端入口</h2>
-<p>支援多檔、單檔最高 500 MB。每位使用者以自己的 Google 帳戶直接存取指定 Drive 資料夾。</p>
+<span class="section-kicker" hidden="">安全直傳至 Google Drive</span>
+<h2 id="files-title">所有檔案</h2>
+<p id="files-folder-label">Google Drive / 指定資料夾</p>
 <div class="hero-actions">
 <button class="primary-button" data-open-upload="file" type="button"><span aria-hidden="true">＋</span> 上傳檔案</button>
 <button class="secondary-button" id="refresh-files" type="button"><span aria-hidden="true">↻</span> 重新整理</button>
 </div>
 </div>
-<div aria-label="拖曳檔案到此處或按 Enter 選擇檔案" class="drop-orbit" id="file-dropzone" role="button" tabindex="0">
-<div aria-hidden="true" class="drop-orbit-icon">↑</div>
-<strong>拖曳檔案到這裡</strong>
-<span>或點一下選擇多個檔案</span>
-<small>每個檔案最大 500 MB</small>
-</div>
 </div>
 <section aria-label="檔案摘要" class="workspace-summary">
 <article>
-<span>目前顯示</span>
+<span>檔案</span>
 <strong id="file-summary-count">0</strong>
-<small>符合搜尋條件的檔案</small>
+<small hidden="">符合搜尋條件的檔案</small>
 </article>
 <article>
 <span>顯示容量</span>
 <strong id="file-summary-size">0 MB</strong>
-<small>目前清單合計大小</small>
+<small hidden="">目前清單合計大小</small>
 </article>
 <article>
 <span>最近上傳</span>
 <strong id="file-summary-latest">—</strong>
-<small id="file-summary-latest-name">尚無檔案</small>
+<small id="file-summary-latest-name" hidden="">尚無檔案</small>
 </article>
 </section>
 <section aria-labelledby="file-list-title" class="content-panel">
 <div class="panel-head">
 <div>
-<span class="section-kicker">DRIVE INDEX</span>
+<span class="section-kicker" hidden="">DRIVE INDEX</span>
 <h2 id="file-list-title">檔案列表 <span class="count-badge" id="file-count">0</span></h2>
 </div>
 <div class="panel-actions">
 <label class="search-field">
 <span class="sr-only">搜尋檔案</span>
 <span aria-hidden="true">⌕</span>
-<input autocomplete="off" id="file-search" placeholder="搜尋檔名或上傳者" type="search"/>
+<input autocomplete="off" id="file-search" placeholder="搜尋檔名或上傳者" type="search">
 </label>
-<button class="secondary-button zip-button" disabled="" id="zip-files" type="button">打包 ZIP <span id="zip-file-count">0</span></button>
-<button class="danger-button" disabled="" id="delete-files" type="button">刪除已選 <span id="selected-file-count">0</span></button>
+<button id="toggle-file-selection" class="secondary-button selection-toggle" type="button" aria-pressed="false">選取</button><button class="secondary-button zip-button" disabled id="zip-files" type="button">打包 ZIP <span id="zip-file-count">0</span></button>
+<button class="danger-button" disabled id="delete-files" type="button">刪除已選 <span id="selected-file-count">0</span></button>
 </div>
 </div>
-<div class="permission-note" id="file-permission-note">
+<div class="mobile-file-tools"><label><input id="mobile-select-all" type="checkbox"> 全選</label><label class="mobile-sort">排序<select id="mobile-file-sort" aria-label="檔案排序"><option value="createdTime:desc">最新上傳</option><option value="createdTime:asc">最早上傳</option><option value="name:asc">名稱 A–Z</option><option value="name:desc">名稱 Z–A</option><option value="sizeBytes:desc">容量大到小</option><option value="sizeBytes:asc">容量小到大</option><option value="uploader:asc">上傳者 A–Z</option><option value="uploader:desc">上傳者 Z–A</option><option value="extension:asc">副檔名 A–Z</option><option value="extension:desc">副檔名 Z–A</option></select></label></div><div class="permission-note" id="file-permission-note">
 <span aria-hidden="true">◇</span>
 <span>重新命名與刪除權限依目前登入帳戶在 Google Drive 的實際權限決定。</span>
 </div>
@@ -191,13 +155,19 @@
 </div>
 </div>
 </section>
+<div aria-label="拖曳檔案到此處或按 Enter 選擇檔案" class="drop-orbit" id="file-dropzone" role="button" tabindex="0">
+<div aria-hidden="true" class="drop-orbit-icon">↑</div>
+<strong>拖曳檔案到這裡</strong>
+<span>或點一下選擇多個檔案</span>
+<small>每個檔案最大 500 MB</small>
+</div>
 </section>
 <section aria-labelledby="notes-title" class="page" data-route="notes" id="page-notes">
 <div class="page-intro">
 <div>
-<span class="section-kicker">P1 · SHARED NOTES</span>
-<h2 id="notes-title">團隊備註板</h2>
-<p>像便利貼一樣留下標題、內容與附件，讓所有人快速接手。</p>
+<span class="section-kicker" hidden="">P1 · SHARED NOTES</span>
+<h2 id="notes-title">備註</h2>
+<p>團隊資訊，集中整理</p>
 </div>
 <button class="primary-button" id="add-note" type="button"><span aria-hidden="true">＋</span> 新增備註</button>
 </div>
@@ -209,7 +179,7 @@
 <section aria-labelledby="note-table-title" class="content-panel">
 <div class="panel-head">
 <div>
-<span class="section-kicker">STICK INDEX</span>
+<span class="section-kicker" hidden="">STICK INDEX</span>
 <h2 id="note-table-title">所有備註</h2>
 </div>
 <button class="secondary-button" id="refresh-notes" type="button">↻ 重新整理</button>
@@ -238,9 +208,9 @@
 <section aria-labelledby="photos-title" class="page" data-route="photos" id="page-photos">
 <div class="page-intro photo-intro">
 <div>
-<span class="section-kicker">P2 · VISUAL LIBRARY</span>
-<h2 id="photos-title">相片圖庫</h2>
-<p>批次上傳、縮圖瀏覽；電腦可用 Ctrl+V 貼上圖片，開啟後用 Ctrl+C 複製。</p>
+<span class="section-kicker" hidden="">P2 · VISUAL LIBRARY</span>
+<h2 id="photos-title">相片</h2>
+<p>快速瀏覽與批次管理</p>
 </div>
 <div class="hero-actions">
 <button class="secondary-button" id="refresh-photos" type="button">↻ 重新整理</button>
@@ -255,8 +225,8 @@
 </div>
 <div class="panel-actions">
 <span class="paste-hint"><kbd>Ctrl</kbd> + <kbd>V</kbd> 貼上圖片</span>
-<button class="secondary-button zip-button" disabled="" id="zip-photos" type="button">打包 ZIP <span id="zip-photo-count">0</span></button>
-<button class="danger-button" disabled="" id="delete-photos" type="button">刪除已選 <span id="selected-photo-count">0</span></button>
+<button class="secondary-button zip-button" disabled id="zip-photos" type="button">打包 ZIP <span id="zip-photo-count">0</span></button>
+<button class="danger-button" disabled id="delete-photos" type="button">刪除已選 <span id="selected-photo-count">0</span></button>
 </div>
 </div>
 <div class="zip-progress-panel" hidden="" id="photo-zip-status">
@@ -264,14 +234,12 @@
 <progress id="photo-zip-progress" max="100" value="0"></progress>
 </div>
 <section aria-labelledby="photo-list-title" class="content-panel photo-list-panel photo-gallery-panel">
-<div class="photo-quick-tip" role="note">
-<strong>快速上傳：</strong> 在相簿頁可按 <kbd>Ctrl</kbd> + <kbd>V</kbd> 貼上圖片直接上傳；手機請使用「選擇照片上傳」。
-</div>
+<div class="photo-quick-tip" role="note">電腦可按 Ctrl + V 貼上圖片；手機請按「上傳圖片」。</div>
 <div class="panel-head photo-grid-head compact-panel-head">
 <div>
-<span class="section-kicker">PHOTO INDEX</span>
+<span class="section-kicker" hidden="">PHOTO INDEX</span>
 <h2 id="photo-list-title">相片圖庫 <span class="count-badge" id="photo-count">0</span></h2>
-<p class="panel-subtitle">改為卡片式瀏覽，直接看縮圖、檔名與時間，點圖片可預覽，勾選後可批次刪除。</p>
+<p class="panel-subtitle">點相片預覽，選取後可打包 ZIP。</p>
 </div>
 <small class="list-scroll-hint">點圖片可放大預覽；勾選卡片即可加入批次刪除。</small>
 </div>
@@ -287,13 +255,13 @@
 <section aria-labelledby="settings-title" class="page" data-route="settings" id="page-settings">
 <div class="page-intro">
 <div>
-<span class="section-kicker">P3 · CONTROL CENTER</span>
-<h2 id="settings-title">系統設定</h2>
-<p>設定 Google OAuth Client ID 與 Drive 資料夾，瀏覽器會直接透過 Google Drive API 存取資料；下載時會先轉為本機 Blob，不開啟 Google Drive 網址。</p>
+<span class="section-kicker" hidden="">P3 · CONTROL CENTER</span>
+<h2 id="settings-title">設定</h2>
+<p>管理帳戶、外觀與版本更新</p>
 </div>
-<span class="version-pill" id="settings-version-pill">V2.9.0</span>
+<span class="version-pill" id="settings-version-pill">V3.0.0</span>
 </div>
-<section aria-label="系統狀態摘要" class="settings-overview">
+<div class="settings-account"><span class="account-avatar" id="settings-account-avatar">?</span><div><strong id="settings-account-name">Google 帳戶</strong><small id="settings-account-status">尚未登入</small></div><button type="button" class="secondary-button" id="settings-account-action">登入</button></div><section aria-label="系統狀態摘要" class="settings-overview">
 
 <button class="settings-overview-card" data-setting-target="drive" type="button">
 <span>Google Drive</span>
@@ -307,16 +275,67 @@
 </button>
 <button class="settings-overview-card is-version" data-setting-target="version" type="button">
 <span>應用程式版本</span>
-<strong id="overview-version">V2.9.0</strong>
+<strong id="overview-version">V3.0.0</strong>
 <small id="overview-update-state">自動檢查更新</small>
 </button>
 </section>
-<section aria-labelledby="google-setup-title" class="google-setup-card" id="google-setup-card">
+<details class="setting-card" data-setting-id="version" id="settings-version" open="">
+<summary>
+<span class="setting-index">07</span>
+<span><strong>版本與更新</strong><small>開啟時檢查，保持最新版本</small></span>
+<span class="setting-state" id="version-setting-state">檢查中</span>
+</summary>
+<div class="setting-body version-control">
+<dl class="definition-grid version-definition-grid">
+<div hidden=""><dt>應用程式</dt><dd>雲匣 DriveDock</dd></div>
+<div><dt>目前版本</dt><dd id="current-version-value">V3.0.0</dd></div>
+<div><dt>最新版本</dt><dd id="latest-version-value">檢查中</dd></div>
+<div hidden=""><dt>最新建置日期</dt><dd id="build-date-value">2026-09-06</dd></div>
+<div hidden=""><dt>最新快取版本</dt><dd id="cache-version-value">drivedock-v3.0.0</dd></div>
+<div hidden=""><dt>上次檢查</dt><dd id="last-update-check">尚未檢查</dd></div>
+</dl>
+<div aria-live="polite" class="update-status-panel" data-state="checking" id="update-status-panel" role="status">
+<span aria-hidden="true" class="update-status-icon">↻</span>
+<div>
+<strong id="update-status-title">正在檢查版本</strong>
+<small id="update-status-message">系統啟動時會自動向版本檔確認是否有新版本。</small>
+</div>
+</div>
+<div class="version-actions">
+<label class="auto-update-option" for="auto-update-toggle">
+<input checked id="auto-update-toggle" type="checkbox">
+<span><strong>自動套用更新</strong><small>發現新版本時更新快取並重新載入。</small></span>
+</label>
+<div class="inline-actions">
+<button class="secondary-button" id="check-update" type="button">檢查更新</button>
+<button class="primary-button" hidden="" id="apply-update" type="button">立即更新</button>
+</div>
+</div>
+</div>
+</details>
+<details class="setting-card" data-setting-id="appearance" open="">
+<summary>
+<span class="setting-index">06</span>
+<span><strong>外觀與安裝</strong><small>主題、安裝與跨裝置支援</small></span>
+<span class="setting-state success">可安裝</span>
+</summary>
+<div class="setting-body">
+<div class="preference-row">
+<div><strong>外觀主題</strong><span>記住此裝置的深色或淺色偏好</span></div>
+<button class="secondary-button compact" id="setting-theme-toggle" type="button">切換為淺色</button>
+</div>
+<div class="preference-row">
+<div><strong>安裝到主畫面</strong><span>支援 iOS、Android 與桌面瀏覽器。</span></div>
+<button class="secondary-button compact" id="setting-install" type="button">安裝應用程式</button>
+</div>
+</div>
+</details>
+<details class="setting-card setup-details" id="connection-settings"><summary><span><strong>Google Drive 連線設定</strong><small>帳戶授權與儲存資料夾</small></span></summary><section aria-labelledby="google-setup-title" class="google-setup-card" id="google-setup-card">
 <div class="google-setup-head">
 <div>
-<span class="section-kicker">GOOGLE SIGN-IN &amp; STORAGE</span>
-<h2 id="google-setup-title">Google 登入模式設定</h2>
-<p>只需設定公開的 Google OAuth Web Client ID，以及要使用的 Google Drive 資料夾；不需要 API 基礎網址或 Cloud Run。</p>
+<span class="section-kicker" hidden="">GOOGLE SIGN-IN &amp; STORAGE</span>
+<h2 id="google-setup-title">連接 Google Drive</h2>
+<p>設定帳戶授權與要儲存的資料夾。已儲存的設定會保留在此裝置。</p>
 </div>
 <span aria-live="polite" class="setup-state" data-state="idle" id="google-setup-state" role="status">尚未連接</span>
 </div>
@@ -324,13 +343,13 @@
 <div class="google-setup-fields">
 <label for="setup-client-id">
 <span>Google OAuth Web Client ID <small>公開識別碼</small></span>
-<input aria-describedby="setup-client-id-help setup-client-id-error" autocomplete="off" id="setup-client-id" inputmode="text" maxlength="255" name="googleClientId" placeholder="000000000000-your-id.apps.googleusercontent.com" required="" spellcheck="false" type="text"/>
+<input aria-describedby="setup-client-id-help setup-client-id-error" autocomplete="off" id="setup-client-id" inputmode="text" maxlength="255" name="googleClientId" placeholder="000000000000-your-id.apps.googleusercontent.com" required="" spellcheck="false" type="text">
 <small class="setup-field-help" id="setup-client-id-help">請填入 Google Cloud 建立的 Web application Client ID；必須包含 .apps.googleusercontent.com。</small>
 <small class="setup-field-error" hidden="" id="setup-client-id-error" role="alert"></small>
 </label>
 <label for="setup-folder-input">
 <span>Google Drive Folder ID、網址或名稱 <small>儲存在本機</small></span>
-<input aria-describedby="setup-folder-help setup-folder-error" autocomplete="off" id="setup-folder-input" maxlength="500" name="folderInput" placeholder="貼上 Folder ID、資料夾網址，或輸入 DriveDock Storage" required="" spellcheck="false" type="text"/>
+<input aria-describedby="setup-folder-help setup-folder-error" autocomplete="off" id="setup-folder-input" maxlength="500" name="folderInput" placeholder="貼上 Folder ID、資料夾網址，或輸入 DriveDock Storage" required="" spellcheck="false" type="text">
 <small class="setup-field-help" id="setup-folder-help">貼 Folder ID／網址會直接驗證；輸入名稱時會搜尋同名資料夾，找不到則在「我的雲端硬碟」建立。</small>
 <small class="setup-field-error" hidden="" id="setup-folder-error" role="alert"></small>
 </label>
@@ -351,9 +370,9 @@
 </form>
 <p class="setup-disclaimer">Client ID 與 Folder ID 不是密碼；程式不需要 Client Secret、Refresh Token、Service Account JSON 或 API 基礎網址。為了減少重複登入，短效 Access Token 會暫存在此裝置，按「登出此裝置」時會清除。</p>
 </section>
-<section aria-labelledby="settings-order-title" class="settings-order-panel">
+</details><details class="setting-card advanced-settings" id="advanced-settings"><summary><span><strong>進階設定</strong><small>上傳規則、權限與資料清理</small></span></summary><div class="advanced-body"><section aria-labelledby="settings-order-title" class="settings-order-panel">
 <div>
-<span class="section-kicker">SECTION ORDER</span>
+<span class="section-kicker" hidden="">SECTION ORDER</span>
 <h2 id="settings-order-title">調整區塊順序</h2>
 <p>拖曳或使用方向按鈕；順序只儲存在這台裝置。</p>
 </div>
@@ -422,80 +441,29 @@
 <p class="helper-text">使用完整 Drive scope 時，Google 可能顯示較廣泛的授權說明。僅使用自己信任的 Client ID，並確認 OAuth 授權畫面與 GitHub Pages 網址。</p>
 </div>
 </details>
-<details class="setting-card" data-setting-id="appearance">
-<summary>
-<span class="setting-index">06</span>
-<span><strong>介面與 PWA</strong><small>主題、安裝與跨裝置支援</small></span>
-<span class="setting-state success">可安裝</span>
-</summary>
-<div class="setting-body">
-<div class="preference-row">
-<div><strong>淺藍明亮模式</strong><span>預設使用淺藍與白色介面，也可在頁首切換深色模式。</span></div>
-<button class="secondary-button compact" id="setting-theme-toggle" type="button">切換主題</button>
 </div>
-<div class="preference-row">
-<div><strong>安裝到主畫面</strong><span>支援 iOS、Android 與桌面瀏覽器。</span></div>
-<button class="secondary-button compact" id="setting-install" type="button">安裝應用程式</button>
-</div>
-</div>
-</details>
-<details class="setting-card" data-setting-id="version" id="settings-version" open="">
-<summary>
-<span class="setting-index">07</span>
-<span><strong>版本檢查與更新</strong><small>啟動時自動檢查，也可手動立即更新</small></span>
-<span class="setting-state" id="version-setting-state">檢查中</span>
-</summary>
-<div class="setting-body version-control">
-<dl class="definition-grid version-definition-grid">
-<div><dt>應用程式</dt><dd>雲匣 DriveDock</dd></div>
-<div><dt>目前版本</dt><dd id="current-version-value">V2.9.0</dd></div>
-<div><dt>最新版本</dt><dd id="latest-version-value">檢查中</dd></div>
-<div><dt>最新建置日期</dt><dd id="build-date-value">2026-07-14</dd></div>
-<div><dt>最新快取版本</dt><dd id="cache-version-value">drivedock-v2.9.0</dd></div>
-<div><dt>上次檢查</dt><dd id="last-update-check">尚未檢查</dd></div>
-</dl>
-<div aria-live="polite" class="update-status-panel" data-state="checking" id="update-status-panel" role="status">
-<span aria-hidden="true" class="update-status-icon">↻</span>
-<div>
-<strong id="update-status-title">正在檢查版本</strong>
-<small id="update-status-message">系統啟動時會自動向版本檔確認是否有新版本。</small>
-</div>
-</div>
-<div class="version-actions">
-<label class="auto-update-option" for="auto-update-toggle">
-<input checked="" id="auto-update-toggle" type="checkbox"/>
-<span><strong>自動套用更新</strong><small>發現新版本時更新快取並重新載入。</small></span>
-</label>
-<div class="inline-actions">
-<button class="secondary-button" id="check-update" type="button">檢查更新</button>
-<button class="primary-button" hidden="" id="apply-update" type="button">立即更新</button>
-</div>
-</div>
-</div>
-</details>
-</div>
-</section>
+</div></details></section>
 </main>
 </div>
 </div>
 <nav aria-label="手機導覽" class="bottom-nav">
-<a aria-current="page" data-route-link="files" href="#files"><span aria-hidden="true">▤</span><small>檔案</small></a>
-<a data-route-link="notes" href="#notes"><span aria-hidden="true">✦</span><small>備註</small></a>
-<a data-route-link="photos" href="#photos"><span aria-hidden="true">▧</span><small>相片</small></a>
-<a data-route-link="settings" href="#settings"><span aria-hidden="true">⚙</span><small>設定</small></a>
+<a aria-current="page" data-route-link="files" href="#files"><span aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"></path></svg></span><small>檔案</small></a>
+<a data-route-link="notes" href="#notes"><span aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6Z M14 3v5h5 M9 12h6 M9 16h6"></path></svg></span><small>備註</small></a>
+<a data-route-link="photos" href="#photos"><span aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8" cy="8" r="1.5"></circle><path d="m3 17 5-5 4 4 4-6 5 7"></path></svg></span><small>相片</small></a>
+<a data-route-link="settings" href="#settings"><span aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 3-.7 2.2-2 .9-2.1-.5L3 9l1.6 1.6v2.8L3 15l2.2 3.4 2.1-.5 2 .9L10 21h4l.7-2.2 2-.9 2.1.5L21 15l-1.6-1.6v-2.8L21 9l-2.2-3.4-2.1.5-2-.9L14 3Z"></path><circle cx="12" cy="12" r="3"></circle></svg></span><small>設定</small></a>
 </nav>
 <div class="modal-backdrop" hidden="" id="upload-modal">
 <section aria-labelledby="upload-modal-title" aria-modal="true" class="modal upload-modal" role="dialog">
 <header class="modal-head">
 <div>
-<span class="section-kicker" id="upload-modal-kicker">MULTI UPLOAD</span>
+<span class="section-kicker" id="upload-modal-kicker" hidden="">MULTI UPLOAD</span>
 <h2 id="upload-modal-title">上傳檔案</h2>
 </div>
 <button aria-label="關閉上傳視窗" class="icon-button modal-close" data-close-modal="" type="button">×</button>
 </header>
 <div class="modal-body">
 <label class="upload-picker" id="upload-picker">
-<input id="upload-input" multiple="" type="file"/>
+<input id="upload-input" multiple type="file">
 <span aria-hidden="true" class="upload-picker-icon">↑</span>
 <strong>拖曳到這裡，或選擇檔案</strong>
 <span id="upload-picker-help">可一次選擇多個檔案 · 單檔 500 MB</span>
@@ -529,7 +497,7 @@
 <span class="modal-note" id="upload-modal-note">檔案會由瀏覽器直接上傳到已設定的 Google Drive 資料夾。</span>
 <div>
 <button class="secondary-button" data-close-modal="" type="button">取消</button>
-<button class="primary-button" disabled="" id="start-upload" type="button">開始上傳</button>
+<button class="primary-button" disabled id="start-upload" type="button">開始上傳</button>
 </div>
 </footer>
 </section>
@@ -538,18 +506,18 @@
 <section aria-labelledby="note-modal-title" aria-modal="true" class="modal note-modal" role="dialog">
 <header class="modal-head">
 <div>
-<span class="section-kicker">SHARED STICK</span>
+<span class="section-kicker" hidden="">SHARED STICK</span>
 <h2 id="note-modal-title">新增備註</h2>
 </div>
 <button aria-label="關閉備註視窗" class="icon-button modal-close" data-close-modal="" type="button">×</button>
 </header>
 <form id="note-form">
 <div class="modal-body form-stack">
-<input id="note-id" type="hidden"/>
-<label>標題 <span aria-hidden="true">*</span><input id="note-title-input" maxlength="100" placeholder="例如：七月素材交付" required="" type="text"/></label>
+<input id="note-id" type="hidden">
+<label>標題 <span aria-hidden="true">*</span><input id="note-title-input" maxlength="100" placeholder="例如：七月素材交付" required="" type="text"></label>
 <label>內容 <span aria-hidden="true">*</span><textarea id="note-content-input" maxlength="5000" placeholder="輸入要讓其他使用者知道的內容…" required="" rows="7"></textarea></label>
 <label class="attachment-picker">
-<input id="note-attachment-input" multiple="" type="file"/>
+<input id="note-attachment-input" multiple type="file">
 <span aria-hidden="true">＋</span>
 <span><strong>加入附件</strong><small>可多選，每個檔案最大 500 MB</small></span>
 </label>
@@ -560,7 +528,7 @@
 </div>
 </div>
 <footer class="modal-foot">
-<span class="modal-note">備註會以 JSON 檔案儲存在同一個 Google Drive 資料夾。</span>
+<span class="modal-note">備註與附件會儲存在目前指定的 Google Drive 資料夾。</span>
 <div>
 <button class="danger-button" hidden="" id="delete-note-modal" type="button">刪除備註</button>
 <button class="secondary-button" data-close-modal="" type="button">取消</button>
@@ -573,13 +541,13 @@
 <div class="modal-backdrop" hidden="" id="rename-modal">
 <section aria-labelledby="rename-modal-title" aria-modal="true" class="modal small-modal" role="dialog">
 <header class="modal-head">
-<div><span class="section-kicker">RENAME</span><h2 id="rename-modal-title">修改檔案名稱</h2></div>
+<div><span class="section-kicker" hidden="">RENAME</span><h2 id="rename-modal-title">修改檔案名稱</h2></div>
 <button aria-label="關閉重新命名視窗" class="icon-button modal-close" data-close-modal="" type="button">×</button>
 </header>
 <form id="rename-form">
 <div class="modal-body form-stack">
-<input id="rename-file-id" type="hidden"/>
-<label>新檔案名稱<input id="rename-file-name" maxlength="240" required="" type="text"/></label>
+<input id="rename-file-id" type="hidden">
+<label>新檔案名稱<input id="rename-file-name" maxlength="240" required="" type="text"></label>
 <p class="helper-text">建議保留副檔名，避免其他人下載後無法辨識檔案類型。</p>
 </div>
 <footer class="modal-foot">
@@ -600,7 +568,7 @@
 <button aria-label="關閉圖片預覽" class="icon-button" data-close-modal="" type="button">×</button>
 </div>
 </header>
-<div class="photo-viewer-stage"><img alt="" id="photo-viewer-image"/></div>
+<div class="photo-viewer-stage"><img alt="" id="photo-viewer-image"></div>
 </section>
 </div>
 <div aria-atomic="true" aria-live="polite" class="toast-region" id="toast-region"></div>

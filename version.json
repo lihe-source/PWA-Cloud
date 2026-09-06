@@ -1,12 +1,11 @@
 {
-  "version": "2.9.0",
-  "buildDate": "2026-07-15",
-  "cacheName": "drivedock-v2.9.0",
+  "version": "3.0.0",
+  "buildDate": "2026-09-06",
+  "cacheName": "drivedock-v3.0.0",
   "minimumSupportedVersion": "1.0.0",
   "releaseNotes": [
-    "檔案頁新增多選打包 ZIP 功能，可將已勾選檔案封裝後直接下載。",
-    "相片頁新增多選打包 ZIP 功能，可將已勾選圖片封裝後直接下載。",
-    "新增 ZIP 建立進度、成功／失敗數量提示及大型封裝記憶體提醒。",
-    "ZIP 於瀏覽器本機建立，不會開啟 Google Drive 網頁或傳送至其他伺服器。"
+    "深海藍介面與雲朵收納匣 icon，支援深淺色。",
+    "手機貼底導覽、檔案列表與備註卡片，完整保留原有 Drive 操作。",
+    "精簡部署資產，改善版本更新與離線快取隔離。"
   ]
 }

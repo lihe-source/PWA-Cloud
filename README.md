@@ -1,258 +1,69 @@
-# 雲匣 DriveDock V2.9.0
-
-> V2.9.0 完成 App icon、favicon 與 iOS 啟動畫面的一致化，所有品牌資產均沿用同一款扁平上傳／儲存圖示。
-
-DriveDock 是一套可安裝在 iPhone、Android 與桌面瀏覽器的 PWA 檔案櫃。V2.9.0 採用 **GitHub Pages 純前端架構**：使用 Google Identity Services 取得短效 Access Token，再由瀏覽器直接呼叫 Google Drive REST API。本版主要更新為全新的扁平化上傳／儲存圖示，並保留備註刪除、扁平緊湊介面、Blob 下載、相片卡片、iPhone 圖片複製與登入狀態恢復。
-
-```text
-GitHub Pages PWA
-      ↓ Google OAuth Access Token
-Google Drive API
-      ↓
-指定的 Drive Folder
-```
+# 雲匣 DriveDock V3.0.0
 
-不再需要：
+此完整部署包以提供的 PWA-Cloud V2.9.0 原始碼為基礎，套用已確認的深海藍 UI 與雲朵收納匣 icon。可直接部署到既有 GitHub Pages，無須安裝套件或執行建置。
 
-- API 基礎網址
-- Google Cloud Run
-- `server.js`
-- Client Secret
-- Refresh Token
-- Service Account JSON
+## 部署方式
 
+1. 解壓縮 `PWA-Cloud-V3_0_0.zip`。
+2. 開啟其中的 `PWA-Cloud-V3_0_0` 資料夾。
+3. 將**資料夾內所有檔案**上傳至 `lihe-source/PWA-Cloud` 儲存庫根目錄，覆蓋同名檔案。不要把外層資料夾一起上傳，避免網址多一層路徑。
+4. GitHub → Settings → Pages：Source 選 **Deploy from a branch**，Branch 選 `main`，資料夾選 `/(root)`，儲存。若原本已使用此設定，不必重設。
+5. 等待 GitHub Pages 部署完成，再開啟 `https://lihe-source.github.io/PWA-Cloud/`。
+6. 在「設定 → 版本與更新」確認目前版本為 **V3.0.0**。需要時按「檢查更新」；如有顯示「立即更新」，按下即可套用。
 
-## V2.9.0：品牌圖示與啟動畫面一致化
+這份 ZIP 是可部署程式，不會代為修改 GitHub，也未直接部署到網站。
 
+## 本版更新
 
-- 備註列表的「操作」欄提供編輯與刪除按鈕。
-- 備註編輯／檢視視窗內也可直接刪除目前備註。
-- 僅在登入帳戶具有 Google Drive 刪除權限時開放刪除。
-- 刪除備註時，其所屬附件會一併移到 Google Drive 垃圾桶。
-- 刪除前會再次確認，刪除期間鎖定按鈕並顯示處理狀態。
+- 深海藍與霧藍介面，保留深色／淺色切換，預設深色；已有裝置的主題偏好繼續保留。
+- 新版雲朵＋收納匣 icon，同步套用頁首、favicon、PWA 與 iOS 主畫面圖示。
+- 電腦維持檔案表格，支援欄位排序與欄位順序調整。窄畫面可在表格內左右捲動。
+- 手機檔案改為直向列表，顯示檔名、容量與日期；保留下載及重新命名。按「選取」後可多選、全選、打包 ZIP 或刪除；「完成選取」會清除選取並退出選取模式。
+- 手機另有排序下拉選單，與電腦共用排序設定。
+- 手機備註採卡片排列，保留檢視、編輯、刪除及附件下載。
+- 相片採縮圖網格，保留日期篩選、預覽、下載、複製、批次 ZIP 與刪除。
+- 手機主畫面使用 `100dvh` 和彈性配置。頂欄與底部導覽不隨內容捲動，內容獨立捲動；底部導覽背景延伸至 iOS 安全區，不再使用浮高膠囊與額外的大段底部留白。
+- 設定頁優先顯示帳戶、版本及外觀；Google 連線與進階設定可展開，首次尚未設定時會自動展開連線欄位。
+- 移除未使用的舊後端、歷史佈景與大量重複尺寸圖示／啟動畫面。本包所有部署檔案均在同一層。
 
-### 下載相容性
-- 檔案、照片與備註附件不再以 `drive.google.com` 的 `webViewLink` 開啟。
-- 使用目前登入帳戶的 OAuth Access Token 呼叫 Google Drive API `files/{id}?alt=media`。
-- 將回應轉成瀏覽器 Blob，再透過 `URL.createObjectURL()` 與帶有 `download` 屬性的隱藏連結建立本機下載。
-- 檔案表格提供獨立「下載」欄，檔名本身也可點擊下載。
-- 相片卡片、相片預覽及備註附件均提供相同下載流程。
-- 此方式仍需要內部網路允許 `www.googleapis.com`；它只避開被封鎖的 Google Drive 網頁網址。
+## Google 設定與資料
 
-## 主要功能
+沿用原本的 Google Drive API、資料結構、權限判斷與瀏覽器儲存鍵名。升級本身不刪除雲端資料，也不清空帳戶或資料夾設定。
 
-- 檔案、相片與備註列表使用固定標題列的可滾動表格。
-- 多檔上傳，單檔上限 500 MB，8 MB 分段可續傳。
-- 檔案重新命名、批次移到 Google Drive 垃圾桶。
-- 相片預覽、篩選、批次刪除與 iPhone 相容的圖片複製。
-- 備註以 JSON 檔案保存，可加入多個附件，並支援單筆編輯與刪除。
-- 深色／淺色模式、PWA 安裝、離線 App Shell。
-- 啟動時自動檢查版本，也可手動檢查及更新。
-- 相容 V1.3.0／V1.4.0 使用相同 `appProperties` 建立的檔案、相片、備註與附件。
-- 記住已登入帳號與尚未過期的短效授權；關閉 PWA 後可自動恢復。
+提供的原始 `config.js` 中 Google Client ID 與 Folder ID 均為空白，本包仍保留空白。若已在同一網址、同一瀏覽器或 PWA 儲存設定，可繼續沿用；新裝置需在「設定 → Google Drive 連線設定」填入資料並完成 Google 首次授權。
 
-## 檔案結構
+若你曾在 GitHub 的 `config.js` 預先填入公開 Client ID 或 Folder ID，請把原本的值帶入本包對應欄位再上傳。不要填入 Client Secret、Access Token、Refresh Token 或 Service Account 金鑰。
 
-```text
-index.html
-styles.css
-app.js
-config.js
-sw.js
-version.json
-manifest.webmanifest
-icon-192.png
-icon-512.png
-icon-maskable-512.png
-package.json
-.nojekyll
-.github/workflows/pages.yml
-README.md
-```
+Google OAuth 的 Authorized JavaScript origins 應包含 `https://lihe-source.github.io`，不含 `/PWA-Cloud/`。短效授權過期時，Google 或瀏覽器仍可能要求重新確認，本版 UI 改造不會繞過授權要求。
 
-## 一、建立 Google Cloud 專案
+資料功能維持原本限制：單檔最高 500 MB，每批最多 20 檔，8 MB 分段上傳；離線時只提供應用程式外殼，Google 檔案操作需要網路與有效授權。
 
-1. 進入 Google Cloud Console。
-2. 建立或選擇一個專案。
-3. 到「API 和服務 → 程式庫」。
-4. 搜尋並啟用 **Google Drive API**。
-5. 到「Google Auth Platform」完成 OAuth 同意畫面。
-6. 若應用程式仍在 Testing 狀態，把實際使用者加入 Test users。
+## 更新與快取
 
-## 二、建立 OAuth Web Client ID
+- 啟動時自動檢查 `version.json`，不等待 Google 帳戶連線完成。
+- 設定頁顯示目前版本、最新版本、手動檢查與自動更新開關。
+- 發現新版本且自動更新已開啟時，下載完整程式資產並驗證 worker 版本，再重新載入。
+- 上傳、ZIP 打包、下載、備註／檔名編輯視窗或尚未儲存的連線設定存在時，延後自動重新載入，避免中斷操作。
+- 版本請求逾時、離線、版本格式錯誤或部署尚未完整時顯示錯誤，不假稱成功，也不反覆重新載入。
+- 新快取名稱以網站路徑隔離，只清理本程式此路徑的舊快取，不刪除同個 GitHub 網域下其他 PWA 的快取。
+- Google API 回應與使用者雲端檔案不會放入 Service Worker 快取。
 
-1. 到「Google Auth Platform → Clients」。
-2. 建立 Client，類型選 **Web application**。
-3. 在 Authorized JavaScript origins 加入 GitHub Pages 的 origin。
+既有 V2.9.0 的 Service Worker 會先依舊版流程完成第一次升級；上述新版更新保護在載入 V3.0.0 後生效。
 
-例如網站是：
+iOS 已安裝捷徑的 icon 可能不會立即刷新。先確認網頁已是 V3.0.0；若舊圖示仍保留，可重新加入主畫面。移除舊 PWA 前，請先記下連線設定並確認檔案已存到 Google Drive。
 
-```text
-https://lihe-source.github.io/DriveDock/
-```
+## 部署檔案
 
-Authorized JavaScript origin 只填：
+`index.html`、`styles.css`、`app.js`、`zip-utils.js`、`config.js`、`sw.js`、`version.json`、`manifest.webmanifest`、`icon-192.png`、`icon-512.png`、`apple-touch-icon.png`、`favicon.ico`、`.nojekyll`、`README.md`。
 
-```text
-https://lihe-source.github.io
-```
+不再引用舊的 `splash-*.png`、其他尺寸 `icon-*.png`、`apple-touch-icon-152.png`、`favicon-*.png`、`icon-master.png`、`handdrawn-theme.css`、`server.js`、`Dockerfile` 或舊後端 `package.json`。這些檔案若仍留在 GitHub，不影響新版；確認部署正常後可從儲存庫移除，以本包清單為準。不要刪除儲存庫裡自行新增的其他用途檔案。
 
-不要加入 Repository 路徑，也不要填 Client Secret。
+## 驗證範圍
 
-建立後會取得：
+已完成 JavaScript 語法、原有控制項 ID 保留、檔案／圖示引用、版本一致性、CSS 結構檢查。
 
-```text
-000000000000-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.apps.googleusercontent.com
-```
+以模擬 DOM 執行實際程式的空資料／有資料渲染、事件綁定、手機選取／全選／排序、備註及相片渲染、視窗開關、主題儲存與更新操作保護。檔名與備註內容以文字渲染，測試內容不會當成 HTML 執行。
 
-這就是設定頁要填的 **Google OAuth Web Client ID**。
+另以模擬 Service Worker 環境驗證完整資產快取、離線開啟、版本資訊不使用過期快取、排除 Google／私人檔案、不同 PWA 快取隔離、部署不完整阻擋與版本驗證後才重新載入。
 
-## 三、取得 Google Drive Folder ID
-
-在 Google Drive 建立一個專用資料夾，例如：
-
-```text
-DriveDock Storage
-```
-
-開啟該資料夾後，網址通常如下：
-
-```text
-https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUvWxYz
-```
-
-`folders/` 後面的內容就是 Folder ID：
-
-```text
-1AbCdEfGhIjKlMnOpQrStUvWxYz
-```
-
-設定頁也接受完整資料夾網址，或直接輸入資料夾名稱。輸入名稱時，程式會搜尋同名資料夾；找不到時會在「我的雲端硬碟」建立。
-
-## 四、部署到 GitHub Pages
-
-### 手機上傳方式
-
-1. 在 iPhone「檔案」App 解壓縮 ZIP。
-2. 進入 GitHub Repository。
-3. 點 **Add file → Upload files**。
-4. 上傳解壓後資料夾內的所有檔案。
-5. `.github/workflows/pages.yml` 必須保持相同資料夾結構。
-6. Commit 到 `main`。
-7. 到 Repository 的 **Settings → Pages**。
-8. Source 選 **GitHub Actions**。
-9. 等待 Actions 完成部署。
-
-### 選填：以 GitHub Variables 預先填入設定
-
-Repository：
-
-```text
-Settings
-→ Secrets and variables
-→ Actions
-→ Variables
-```
-
-可新增：
-
-| Variable | 用途 |
-|---|---|
-| `GOOGLE_WEB_CLIENT_ID` | 預先寫入公開 OAuth Client ID |
-| `GOOGLE_DRIVE_FOLDER_ID` | 預先寫入 Drive Folder ID |
-
-兩項都可留空。留空時，使用者可直接在 PWA 設定頁輸入。
-
-## 五、第一次使用
-
-1. 開啟已部署的 DriveDock。
-2. 到「設定」。
-3. 輸入完整 Google OAuth Web Client ID。
-4. 輸入 Google Drive Folder ID、網址或名稱。
-5. 按「儲存設定並登入」。
-6. 選擇有權存取該資料夾的 Google 帳戶。
-7. 同意 Google Drive 權限。
-8. 成功後會顯示資料夾名稱與遮罩後的 Folder ID。
-
-Client ID、Folder ID、已登入帳號與尚未過期的短效 Access Token 會儲存在目前裝置的瀏覽器儲存空間。重新開啟 PWA 時：
-
-- 權杖仍有效：直接恢復 Google Drive 連線。
-- 權杖已到期：保留帳號顯示，並在下一次使用者操作時自動嘗試取得新權杖。
-- Google 或瀏覽器要求重新確認時，仍可能需要點一次授權；純前端網頁無法安全保存 Refresh Token。
-- 只有按下「登出此裝置」時，才會清除已記住的帳號與本機授權資料。
-
-## Google Drive 權限
-
-V2.9.0 使用完整 Google Drive scope，才能直接存取使用者貼入的既有 Folder ID、共享資料夾及 V1.3.0 已建立的資料。Google OAuth 可能顯示較廣泛的 Drive 授權說明。
-
-請確認：
-
-- OAuth Client ID 是由自己建立或信任的管理者提供。
-- Authorized JavaScript origin 是正確的 GitHub Pages 網域。
-- 登入帳戶對指定資料夾具備足夠權限。
-- 不要在前端輸入 Client Secret、Refresh Token 或 Access Token。
-
-若資料夾分享給其他人，對方也必須：
-
-1. 使用自己的 Google 帳戶登入 DriveDock。
-2. 已取得該資料夾權限。
-3. 使用同一個 Folder ID。
-
-純前端版不支援匿名上傳。
-
-## 相片複製
-
-V2.9.0 的相片複製流程會：
-
-1. 開啟預覽時，先使用目前 Google Access Token 從 Drive 讀取原始圖片。
-2. 預先將圖片轉成 PNG，並暫存在記憶體快取。
-3. 「複製」按鈕準備完成後，使用者點擊當下立即呼叫 Clipboard API，避免 iOS 因非同步等待而失去使用者授權。
-
-必要條件：
-
-- 網站使用 HTTPS；GitHub Pages 已符合。
-- 瀏覽器支援 `ClipboardItem` 與圖片剪貼簿。
-- 使用者必須由按鈕點擊觸發複製。
-
-若 iOS 版本或目標 App 不支援圖片剪貼簿，仍可長按預覽圖片後使用系統的「拷貝」或「儲存到照片」。
-
-## 版本更新
-
-版本由下列檔案集中管理：
-
-- `config.js`
-- `version.json`
-- `sw.js`
-- `package.json`
-
-目前版本：
-
-```text
-V2.9.0
-```
-
-程式啟動時會讀取 `version.json`。發現新版本時，會更新 Service Worker、清除舊的 DriveDock Cache Storage，並重新載入。
-
-## 本機檢查
-
-安裝 Node.js 20 以上版本後執行：
-
-```bash
-npm run check
-```
-
-此指令會檢查 `app.js` 與 `sw.js` 的 JavaScript 語法。
-
-若要用本機 HTTP Server 測試：
-
-```bash
-python3 -m http.server 8080
-```
-
-並在 OAuth Client 的 Authorized JavaScript origins 加入：
-
-```text
-http://localhost:8080
-```
-
-不要直接以 `file://` 開啟 `index.html`，Google OAuth、Service Worker 與部分 PWA 功能無法正常運作。
+未連接你的 Google 帳戶或實際操作雲端資料，未在實體 iPhone、iPad、Windows 瀏覽器完成端到端與畫面驗證。部署後請以既有 Google 帳戶確認上傳、下載、備註儲存、圖片複製及批次 ZIP；權限與公司網路限制仍以實際環境為準。示意圖片中的檔案、備註與照片不會加入正式程式。

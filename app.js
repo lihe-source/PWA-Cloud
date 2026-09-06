@@ -26,9 +26,9 @@ const CONFIG = Object.freeze({
 });
 const DEMO_MODE = false;
 const APP_ID = "drivedock";
-const APP_VERSION = String(CONFIG.VERSION || "2.9.0");
-const APP_BUILD_DATE = String(CONFIG.BUILD_DATE || "2026-07-14");
-const APP_CACHE_NAME = String(CONFIG.CACHE_NAME || `drivedock-v${APP_VERSION}`);
+const APP_VERSION = "3.0.0"; // Version belongs to this script, independent of retained public config.
+const APP_BUILD_DATE = "2026-09-06";
+const APP_CACHE_NAME = `drivedock-v${APP_VERSION}`;
 const VERSION_MANIFEST_URL = "./version.json";
 const DRIVE_API_BASE = "https://www.googleapis.com/drive/v3";
 const DRIVE_UPLOAD_BASE = "https://www.googleapis.com/upload/drive/v3";
@@ -1132,7 +1132,7 @@ const FILE_COLUMNS = {
   createdTime: { label: "上傳時間", sortable: true },
 };
 const DEFAULT_COLUMN_ORDER = ["name", "uploader", "sizeBytes", "extension", "createdTime"];
-const DEFAULT_SETTING_ORDER = ["drive", "upload", "auth", "privacy", "appearance", "version"];
+const DEFAULT_SETTING_ORDER = ["drive", "upload", "auth", "privacy"];
 
 const state = {
   route: "files",
@@ -1190,7 +1190,7 @@ const state = {
   lastModalFocus: null,
   version: {
     current: APP_VERSION,
-    latest: APP_VERSION,
+    latest: "",
     buildDate: APP_BUILD_DATE,
     cacheName: APP_CACHE_NAME,
     lastChecked: readLocalJson("drivedock_last_update_check", null),
@@ -1208,10 +1208,10 @@ if (state.columnOrder.length !== DEFAULT_COLUMN_ORDER.length) {
 }
 
 const ROUTES = {
-  files: { title: "檔案總覽", eyebrow: "P0 · GOOGLE DRIVE" },
-  notes: { title: "共享備註", eyebrow: "P1 · SHARED NOTES" },
-  photos: { title: "相片圖庫", eyebrow: "P2 · VISUAL LIBRARY" },
-  settings: { title: "系統設定", eyebrow: "P3 · CONTROL CENTER" },
+  files: { title: "檔案", eyebrow: "P0 · GOOGLE DRIVE" },
+  notes: { title: "備註", eyebrow: "P1 · SHARED NOTES" },
+  photos: { title: "相片", eyebrow: "P2 · VISUAL LIBRARY" },
+  settings: { title: "設定", eyebrow: "P3 · CONTROL CENTER" },
 };
 
 function renderVersionInfo() {
@@ -1237,10 +1237,10 @@ function renderVersionInfo() {
   if (!status || !stateBadge || !overviewState || !updateButton || !checkButton) return;
 
   let statusState = "current";
-  let title = "已是最新版本";
+  let title = version.latest ? "已是最新版本" : "尚未檢查更新";
   let message = `目前使用 ${currentLabel}，系統會在啟動時自動檢查更新。`;
   let icon = "✓";
-  let badge = "最新版";
+  let badge = version.latest ? "最新版" : "待檢查";
 
   if (version.updating) {
     statusState = "updating";
@@ -1281,13 +1281,14 @@ function renderVersionInfo() {
         ? "更新檢查失敗"
         : version.checking
           ? "正在檢查"
-          : "已是最新版本";
+          : version.latest ? "已是最新版本" : "尚未檢查";
   updateButton.hidden = !version.updateAvailable;
   updateButton.disabled = version.updating || version.checking || !navigator.onLine;
   checkButton.disabled = version.updating || version.checking || !navigator.onLine;
 }
 
 async function checkForAppUpdate({ manual = false, autoApply = true } = {}) {
+  if (state.version.checking || state.version.updating) return false;
   if (!navigator.onLine) {
     state.version.checking = false;
     state.version.error = "目前沒有網路連線，恢復連線後再檢查。";
@@ -1302,11 +1303,11 @@ async function checkForAppUpdate({ manual = false, autoApply = true } = {}) {
   try {
     const url = new URL(VERSION_MANIFEST_URL, location.href);
     url.searchParams.set("_", String(Date.now()));
-    const response = await fetch(url, { cache: "no-store", headers: { Accept: "application/json" } });
+    const response = await fetch(url, { cache: "no-store", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(15000) });
     if (!response.ok) throw new Error(`版本伺服器回應 ${response.status}`);
     const manifest = await response.json();
     const latest = String(manifest.version || "").trim();
-    if (!latest) throw new Error("版本檔缺少 version 欄位");
+    if (!/^\d+\.\d+\.\d+$/.test(latest)) throw new Error("版本檔格式不正確");
 
     state.version.latest = latest;
     state.version.buildDate = String(manifest.buildDate || state.version.buildDate || APP_BUILD_DATE);
@@ -1323,6 +1324,14 @@ async function checkForAppUpdate({ manual = false, autoApply = true } = {}) {
       if (autoApply && state.version.autoUpdate) await applyAppUpdate({ automatic: true });
       return true;
     }
+    // A fresh HTML/script can already match the release while its worker is still waiting.
+    if ("serviceWorker" in navigator) {
+      const registration = await navigator.serviceWorker.getRegistration("./");
+      state.version.workerPending = Boolean(registration?.waiting);
+      if (state.version.workerPending && autoApply && state.version.autoUpdate) {
+        await applyAppUpdate({ automatic: true });
+      }
+    }
     if (manual) showToast(`目前已是最新版本 ${formatVersion(APP_VERSION)}`);
     return false;
   } catch (error) {
@@ -1335,45 +1344,75 @@ async function checkForAppUpdate({ manual = false, autoApply = true } = {}) {
   }
 }
 
-async function waitForWorkerActivation(worker, timeoutMs = 4000) {
-  if (!worker || worker.state === "activated") return;
-  await Promise.race([
-    new Promise((resolve) => {
-      worker.addEventListener("statechange", () => {
-        if (worker.state === "activated") resolve();
-      });
-    }),
-    wait(timeoutMs),
-  ]);
+function updateWouldInterruptWork() {
+  return state.upload.active || state.zipBusy.files || state.zipBusy.photos ||
+    state.googleSetupBusy || state.googleSetupDirty || state.downloadingIds.size > 0 ||
+    state.deletingNoteIds.size > 0 || Boolean(state.copyingPhotoId) ||
+    Boolean($("#note-modal:not([hidden]), #rename-modal:not([hidden]), #upload-modal:not([hidden])"));
+}
+
+let deferredUpdateTimer = null;
+function deferAutomaticUpdate() {
+  clearTimeout(deferredUpdateTimer);
+  deferredUpdateTimer = setTimeout(() => {
+    if (state.version.autoUpdate && (state.version.updateAvailable || state.version.workerPending)) void applyAppUpdate({ automatic: true });
+  }, 5000);
+}
+
+function waitForWorkerState(worker, wanted, timeoutMs = 20000) {
+  return new Promise((resolve, reject) => {
+    if (!worker) { reject(new Error("更新程式尚未就緒")); return; }
+    let timer;
+    const finish = (error) => {
+      clearTimeout(timer); worker.removeEventListener("statechange", changed);
+      error ? reject(error) : resolve();
+    };
+    const changed = () => {
+      if (wanted.includes(worker.state)) finish();
+      else if (worker.state === "redundant") finish(new Error("更新下載失敗，請稍後重試"));
+    };
+    timer = setTimeout(() => finish(new Error("更新等待逾時，請稍後重試")), timeoutMs);
+    worker.addEventListener("statechange", changed); changed();
+  });
+}
+
+function getWorkerVersion(worker) {
+  return new Promise((resolve, reject) => {
+    if (!worker) { reject(new Error("更新程式尚未就緒")); return; }
+    const channel = new MessageChannel();
+    const timer = setTimeout(() => { channel.port1.close(); reject(new Error("無法確認更新版本")); }, 5000);
+    channel.port1.onmessage = (event) => {
+      clearTimeout(timer); channel.port1.close(); resolve(event.data?.version);
+    };
+    worker.postMessage({ type: "GET_VERSION" }, [channel.port2]);
+  });
 }
 
 async function applyAppUpdate({ automatic = false } = {}) {
   if (state.version.updating) return;
+  if (updateWouldInterruptWork()) {
+    if (automatic) deferAutomaticUpdate();
+    else showToast("請先完成上傳、下載或編輯，再套用更新", "error");
+    return;
+  }
   state.version.updating = true;
   state.version.error = "";
   renderVersionInfo();
   try {
-    sessionStorage.setItem("drivedock_update_notice", `已更新至 ${formatVersion(state.version.latest)}`);
-    if ("serviceWorker" in navigator) {
-      const registration = (await navigator.serviceWorker.getRegistration("./")) || (await navigator.serviceWorker.ready);
-      const controllerChange = new Promise((resolve) => {
-        navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true });
-      });
-      await registration.update();
-      const worker = registration.waiting || registration.installing;
-      if (registration.waiting) registration.waiting.postMessage({ type: "SKIP_WAITING" });
-      if (worker) await waitForWorkerActivation(worker);
-      registration.active?.postMessage({ type: "CLEAR_OLD_CACHES" });
-      await Promise.race([controllerChange, wait(1400)]);
+    if (!("serviceWorker" in navigator)) throw new Error("此瀏覽器不支援自動更新，請重新開啟網頁");
+    const registration = await navigator.serviceWorker.getRegistration("./") || await registerServiceWorker();
+    if (!registration) throw new Error("無法啟用更新服務，請確認使用 HTTPS");
+    await Promise.race([registration.update(), wait(20000).then(() => { throw new Error("更新檢查逾時"); })]);
+    const installing = registration.installing;
+    if (installing) await waitForWorkerState(installing, ["installed", "activated"]);
+    const candidate = registration.waiting || registration.active;
+    const receivedVersion = await getWorkerVersion(candidate);
+    if (receivedVersion !== state.version.latest) throw new Error("新版本檔案尚未部署完整，請稍後再試");
+    if (registration.waiting) {
+      candidate.postMessage({ type: "SKIP_WAITING" });
+      await waitForWorkerState(candidate, ["activated"]);
     }
-    if ("caches" in globalThis) {
-      const cacheKeys = await caches.keys();
-      await Promise.all(
-        cacheKeys
-          .filter((key) => key.startsWith("drivedock-") && key !== state.version.cacheName)
-          .map((key) => caches.delete(key)),
-      );
-    }
+    sessionStorage.setItem("drivedock_update_notice", `已更新至 ${formatVersion(receivedVersion)}`);
     location.reload();
   } catch (error) {
     state.version.updating = false;
@@ -1386,7 +1425,9 @@ async function applyAppUpdate({ automatic = false } = {}) {
 async function registerServiceWorker() {
   if (!("serviceWorker" in navigator)) return null;
   try {
-    return await navigator.serviceWorker.register("./sw.js", { scope: "./", updateViaCache: "none" });
+    const registration = await navigator.serviceWorker.register("./sw.js", { scope: "./", updateViaCache: "none" });
+    if (registration.installing) await waitForWorkerState(registration.installing, ["installed", "activated"]);
+    return registration;
   } catch (error) {
     console.warn("Service worker registration failed", error);
     return null;
@@ -1399,7 +1440,9 @@ function routeFromHash() {
 }
 
 function applyRoute() {
-  state.route = routeFromHash();
+  const nextRoute = routeFromHash();
+  if (state.route !== nextRoute) $("#main-content").scrollTop = 0;
+  state.route = nextRoute;
   $$("[data-route]").forEach((page) => page.classList.toggle("is-active", page.dataset.route === state.route));
   $$('[data-route-link]').forEach((link) => {
     if (link.dataset.routeLink === state.route) link.setAttribute("aria-current", "page");
@@ -1453,9 +1496,10 @@ function setSyncStatus(label, status = "checking") {
 function applyTheme(theme, persist = true) {
   const next = theme === "light" ? "light" : "dark";
   document.documentElement.dataset.theme = next;
-  $("meta[name='theme-color']")?.setAttribute("content", next === "dark" ? "#211914" : "#efe6db");
+  $("meta[name='theme-color']")?.setAttribute("content", next === "dark" ? "#0c1627" : "#eef3fa");
   $("#theme-toggle").textContent = next === "dark" ? "☼" : "☾";
   $("#theme-toggle").setAttribute("aria-label", next === "dark" ? "切換亮色模式" : "切換深色模式");
+  $("#setting-theme-toggle").textContent = next === "dark" ? "切換為淺色" : "切換為深色";
   if (persist) localStorage.setItem("drivedock_theme", next);
 }
 
@@ -1597,6 +1641,10 @@ function renderAccount() {
   $("#auth-setting-state").textContent = authorized ? "已授權" : remembered ? "已記住" : "未登入";
   $("#scan-storage").disabled = !authorized || !currentFolderId() || !navigator.onLine;
   $("#cleanup-storage").disabled = !authorized || !currentFolderId() || !navigator.onLine;
+  $("#settings-account-avatar").textContent = initials(user?.name || "?");
+  $("#settings-account-name").textContent = user?.name || "Google 帳戶";
+  $("#settings-account-status").textContent = authorized ? "Google 帳戶已登入" : remembered ? "帳號已記住，授權待恢復" : "尚未登入";
+  $("#settings-account-action").textContent = authorized ? "登出" : "連接";
   renderGoogleSetup();
 }
 
@@ -1983,6 +2031,7 @@ function renderFileHead() {
     });
     row.append(th);
   });
+  row.append(downloadTh, editTh);
   head.replaceChildren(row);
 }
 
@@ -1999,7 +2048,7 @@ function buildFileCell(record, key) {
     name.title = `下載 ${record.name}`;
     name.setAttribute("aria-label", name.title);
     name.addEventListener("click", () => downloadDriveItem(record, name));
-    copy.append(name, make("small", "", record.mimeType));
+    copy.append(name, make("small", "", `${formatBytes(record.sizeBytes)} · ${formatDate(record.createdTime, false)}`));
     wrapper.append(copy);
     td.append(wrapper);
   } else if (key === "uploader") {
@@ -2039,7 +2088,9 @@ function renderFiles() {
       else state.selectedFiles.delete(record.id);
       renderFiles();
     });
-    selectTd.append(checkbox);
+    const selectHit = make("label", "file-select-hit");
+    selectHit.append(checkbox);
+    selectTd.append(selectHit);
     row.append(selectTd);
 
     const downloadTd = make("td");
@@ -2065,10 +2116,21 @@ function renderFiles() {
     editTd.append(edit);
     row.append(editTd);
     state.columnOrder.forEach((key) => row.append(buildFileCell(record, key)));
+    row.append(downloadTd, editTd);
     fragment.append(row);
   });
   body.replaceChildren(fragment);
   $("#file-count").textContent = String(records.length);
+  const selectAll = $("#mobile-select-all");
+  const selectedVisible = records.filter((record) => state.selectedFiles.has(record.id)).length;
+  selectAll.checked = records.length > 0 && selectedVisible === records.length;
+  selectAll.indeterminate = selectedVisible > 0 && selectedVisible < records.length;
+  selectAll.disabled = records.length === 0;
+  $("#mobile-file-sort").value = `${state.sort.key}:${state.sort.direction}`;
+  $("#files-folder-label").textContent = `Google Drive / ${directSettings().folderName || "指定資料夾"}`;
+  if (state.selectedFiles.size) $("#page-files").classList.add("is-selecting");
+  $("#toggle-file-selection").setAttribute("aria-pressed", String($("#page-files").classList.contains("is-selecting")));
+  $("#toggle-file-selection").textContent = $("#page-files").classList.contains("is-selecting") ? "完成選取" : "選取";
   $("#file-summary-count").textContent = String(records.length);
   $("#file-summary-size").textContent = formatBytes(records.reduce((sum, record) => sum + record.sizeBytes, 0));
   const latestRecord = records.reduce((latest, record) => {
@@ -3461,6 +3523,7 @@ function renderGoogleSetup() {
   $("#google-setup-form").setAttribute("aria-busy", String(state.googleSetupBusy));
   card.classList.toggle("is-admin", Boolean(state.user));
   card.classList.remove("is-readonly");
+  if (!settings.googleClientId || !settings.folderId) $("#connection-settings").open = true;
   clientInput.disabled = state.googleSetupBusy;
   folderInput.disabled = state.googleSetupBusy;
   const identityLoading = state.googleIdentityStatus === "loading" && !isGoogleIdentityReady();
@@ -3489,7 +3552,7 @@ function renderGoogleSetup() {
   } else if (!settings.folderId) {
     adminNote.textContent = "Google 已授權。請按「驗證並儲存」，確認目前帳戶可讀寫此資料夾。";
   } else {
-    adminNote.textContent = `目前由 ${state.user.name} 直接連線 Google Drive；不需要 API 基礎網址或 Cloud Run。`;
+    adminNote.textContent = `目前由 ${state.user.name} 連線 Google Drive，檔案會儲存於指定資料夾。`;
   }
 
   $("#setup-folder-result").textContent = settings.folderName || (settings.folderId ? "已設定 Google Drive 資料夾" : "尚未設定");
@@ -3764,6 +3827,28 @@ function wireDropTarget(target, onFiles) {
 }
 
 function initializeEvents() {
+  $("#toggle-file-selection").addEventListener("click", () => {
+    const selecting = $("#page-files").classList.toggle("is-selecting");
+    if (!selecting) state.selectedFiles.clear();
+    renderFiles();
+  });
+  $("#mobile-select-all").addEventListener("change", (event) => {
+    getVisibleFiles().forEach((record) => event.target.checked ? state.selectedFiles.add(record.id) : state.selectedFiles.delete(record.id));
+    renderFiles();
+  });
+  $("#mobile-file-sort").addEventListener("change", (event) => {
+    const [key, direction] = event.target.value.split(":");
+    if (!FILE_COLUMNS[key] || !["asc", "desc"].includes(direction)) return;
+    state.sort = { key, direction };
+    localStorage.setItem("drivedock_file_sort", JSON.stringify(state.sort));
+    renderFiles();
+  });
+  $("#settings-account-action").addEventListener("click", () => {
+    if (hasDriveSession()) { void signOut(); return; }
+    $("#connection-settings").open = true;
+    if (!state.googleClientId) { $("#setup-client-id").focus(); return; }
+    requestGoogleSignIn();
+  });
   window.addEventListener("hashchange", applyRoute);
   window.addEventListener("online", () => {
     updateOnlineStatus();
@@ -3821,6 +3906,8 @@ function initializeEvents() {
       const card = $(`[data-setting-id="${button.dataset.settingTarget}"]`);
       if (!card) return;
       card.open = true;
+      let parent = card.parentElement;
+      while (parent) { if (parent.tagName === "DETAILS") parent.open = true; parent = parent.parentElement; }
       card.scrollIntoView({ behavior: "smooth", block: "start" });
       setTimeout(() => card.querySelector("summary")?.focus({ preventScroll: true }), 280);
     });
@@ -3887,9 +3974,9 @@ function initializeEvents() {
   });
   $("#scan-storage").addEventListener("click", () => scanStorageCandidates());
   $("#cleanup-storage").addEventListener("click", cleanupStorageCandidates);
-  $$(".setting-card").forEach((details) => {
+  $$(".setting-card[data-setting-id]").forEach((details) => {
     const collapsed = readLocalJson("drivedock_setting_collapsed", []);
-    if (collapsed.includes(details.dataset.settingId)) details.open = false;
+    if (collapsed.includes(details.dataset.settingId) && details.dataset.settingId !== "version") details.open = false;
     details.addEventListener("toggle", () => {
       const current = new Set(readLocalJson("drivedock_setting_collapsed", []));
       if (details.open) current.delete(details.dataset.settingId);
@@ -3910,7 +3997,7 @@ function initializeEvents() {
 }
 
 async function initialize() {
-  applyTheme(localStorage.getItem("drivedock_theme") || "light", false);
+  applyTheme(localStorage.getItem("drivedock_theme") || "dark", false);
   void loadGoogleIdentityServices().catch(() => null);
   const hint = readLocalJson("drivedock_profile_hint", null);
   if (hint?.name) {
@@ -3925,6 +4012,12 @@ async function initialize() {
   renderNotes();
   renderSettings();
   applyRoute();
+  const updateTask = (async () => {
+    await registerServiceWorker();
+    const updateNotice = sessionStorage.getItem("drivedock_update_notice");
+    if (updateNotice) { sessionStorage.removeItem("drivedock_update_notice"); showToast(updateNotice); }
+    await checkForAppUpdate({ manual: false, autoApply: true });
+  })();
   await Promise.all([loadPublicConfig(), restoreSession()]);
   initializeGoogleSignIn();
   if (state.canManage) {
@@ -3939,14 +4032,7 @@ async function initialize() {
     sessionStorage.removeItem("drivedock_bootstrap_notice");
     showToast(setupNotice);
   }
-  await registerServiceWorker();
-  renderVersionInfo();
-  const updateNotice = sessionStorage.getItem("drivedock_update_notice");
-  if (updateNotice) {
-    sessionStorage.removeItem("drivedock_update_notice");
-    showToast(updateNotice);
-  }
-  await checkForAppUpdate({ manual: false, autoApply: true });
+  await updateTask;
 }
 
-initialize();
+initialize().catch((error) => { console.error(error); showToast("初始化未完成，請重新整理後再試", "error"); });
