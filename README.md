@@ -1,4 +1,7 @@
-# 雲匣 DriveDock V3.0.0
+# 雲匣 DriveDock V3.0.1
+
+> V3.0.1：修正兩個 PWA 共用 App ID 的問題。先閱讀 `PWA_INSTALL_FIX.md`，內含本版部署、保留資料與桌面重新安裝步驟。
+
 
 此完整部署包以提供的 PWA-Cloud V2.9.0 原始碼為基礎，套用已確認的深海藍 UI 與雲朵收納匣 icon。可直接部署到既有 GitHub Pages，無須安裝套件或執行建置。
 
@@ -9,7 +12,7 @@
 3. 將**資料夾內所有檔案**上傳至 `lihe-source/PWA-Cloud` 儲存庫根目錄，覆蓋同名檔案。不要把外層資料夾一起上傳，避免網址多一層路徑。
 4. GitHub → Settings → Pages：Source 選 **Deploy from a branch**，Branch 選 `main`，資料夾選 `/(root)`，儲存。若原本已使用此設定，不必重設。
 5. 等待 GitHub Pages 部署完成，再開啟 `https://lihe-source.github.io/PWA-Cloud/`。
-6. 在「設定 → 版本與更新」確認目前版本為 **V3.0.0**。需要時按「檢查更新」；如有顯示「立即更新」，按下即可套用。
+6. 在「設定 → 版本與更新」確認目前版本為 **V3.0.1**。需要時按「檢查更新」；如有顯示「立即更新」，按下即可套用。
 
 這份 ZIP 是可部署程式，不會代為修改 GitHub，也未直接部署到網站。
 

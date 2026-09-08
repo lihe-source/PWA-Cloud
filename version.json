@@ -1,11 +1,11 @@
 {
-  "version": "3.0.0",
-  "buildDate": "2026-09-06",
-  "cacheName": "drivedock-v3.0.0",
+  "version": "3.0.1",
+  "buildDate": "2026-09-08",
+  "cacheName": "drivedock-v3.0.1",
   "minimumSupportedVersion": "1.0.0",
   "releaseNotes": [
-    "深海藍介面與雲朵收納匣 icon，支援深淺色。",
-    "手機貼底導覽、檔案列表與備註卡片，完整保留原有 Drive 操作。",
-    "精簡部署資產，改善版本更新與離線快取隔離。"
+    "修正 App ID 衝突，雲匣與行事曆使用獨立安裝識別。",
+    "固定本專案啟動網址及作用範圍，保留各自快取隔離。",
+    "既有桌面安裝請依 PWA_INSTALL_FIX.md 移除舊捷徑後重新安裝。"
   ]
 }

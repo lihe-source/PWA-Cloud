@@ -1,12 +1,12 @@
 {
-  "id": "./",
+  "id": "/PWA-Cloud/",
   "name": "雲匣 DriveDock",
   "short_name": "雲匣",
   "description": "免後端、直接連線 Google Drive 的跨裝置 PWA 檔案櫃",
   "lang": "zh-Hant",
   "dir": "ltr",
-  "start_url": "./#files",
-  "scope": "./",
+  "start_url": "/PWA-Cloud/#files",
+  "scope": "/PWA-Cloud/",
   "display": "standalone",
   "display_override": [
     "standalone",

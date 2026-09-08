@@ -12,7 +12,7 @@ window.DRIVEDOCK_CONFIG = Object.freeze({
   DRIVE_FOLDER_NAME: "",
   MAX_FILE_BYTES: 524288000,
   UPLOAD_CHUNK_BYTES: 8388608,
-  VERSION: "3.0.0",
-  BUILD_DATE: "2026-09-06",
-  CACHE_NAME: "drivedock-v3.0.0",
+  VERSION: "3.0.1",
+  BUILD_DATE: "2026-09-08",
+  CACHE_NAME: "drivedock-v3.0.1",
 });

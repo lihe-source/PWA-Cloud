@@ -26,8 +26,8 @@ const CONFIG = Object.freeze({
 });
 const DEMO_MODE = false;
 const APP_ID = "drivedock";
-const APP_VERSION = "3.0.0"; // Version belongs to this script, independent of retained public config.
-const APP_BUILD_DATE = "2026-09-06";
+const APP_VERSION = "3.0.1"; // Version belongs to this script, independent of retained public config.
+const APP_BUILD_DATE = "2026-09-08";
 const APP_CACHE_NAME = `drivedock-v${APP_VERSION}`;
 const VERSION_MANIFEST_URL = "./version.json";
 const DRIVE_API_BASE = "https://www.googleapis.com/drive/v3";
