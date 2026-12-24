@@ -13,7 +13,6 @@ function readLocalJson(key, fallback) {
 
 const DIRECT_SETTINGS_KEY = "drivedock_direct_settings";
 const AUTH_SESSION_KEY = "drivedock_auth_session";
-const AUTH_REFRESH_LEAD_MS = 60 * 1000;
 const AUTH_VALIDITY_SKEW_MS = 15 * 1000;
 const savedDirectSettings = readLocalJson(DIRECT_SETTINGS_KEY, {});
 const CONFIG = Object.freeze({
@@ -26,8 +25,8 @@ const CONFIG = Object.freeze({
 });
 const DEMO_MODE = false;
 const APP_ID = "drivedock";
-const APP_VERSION = "3.0.1"; // Version belongs to this script, independent of retained public config.
-const APP_BUILD_DATE = "2026-09-08";
+const APP_VERSION = "3.3.0"; // Version belongs to this script, independent of retained public config.
+const APP_BUILD_DATE = "2026-12-24";
 const APP_CACHE_NAME = `drivedock-v${APP_VERSION}`;
 const VERSION_MANIFEST_URL = "./version.json";
 const DRIVE_API_BASE = "https://www.googleapis.com/drive/v3";
@@ -81,6 +80,61 @@ function make(tag, className, text) {
   return node;
 }
 
+const ICONS = {
+  trash: "M3 6h18M6 6l1 15h10l1-15M9 6V3h6v3m-5 4v7m4-7v7",
+  download: "M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4",
+  upload: "M12 16V3M7 8l5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4",
+  install: "M5 16H3V3h18v13h-2M12 8v12m-4-4 4 4 4-4",
+  refresh: "M20.5 10a8.6 8.6 0 0 0-14-4L4 9M4 4v5h5m-5.5 5a8.6 8.6 0 0 0 14 4l2.5-3m0 5v-5h-5",
+  folder: "M2.5 7a2 2 0 0 1 2-2h5l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2ZM3 10h18",
+  cloud: "M6 18a5 5 0 1 1 .5-10A6.5 6.5 0 0 1 19 10a4.1 4.1 0 0 1-1 8m-6 3V11m-4 4 4-4 4 4",
+  pencil: "M4 16 16.5 3.5a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L8 20l-5 1zm10-10 4 4",
+  search: "M17 10.5a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM15 16l6 5",
+  sort: "M8 20V4m-4 4 4-4 4 4m4-4v16m-4-4 4 4 4-4",
+  sun: "M16.5 12a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5",
+  moon: "M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z",
+  close: "m6 6 12 12M6 18 18 6",
+  chevron: "m6 9 6 6 6-6", plus: "M12 5v14M5 12h14", check: "m4 12 5 5L20 6",
+  connect: "M8 16 16 8M9 6l2-2a6 6 0 0 1 9 9l-2 2M6 9l-2 2a6 6 0 0 0 9 9l2-2",
+};
+function glyph(key) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  for (const [name, value] of Object.entries({viewBox:"0 0 24 24",fill:"none",stroke:"currentColor","stroke-width":1.85,"stroke-linecap":"round","stroke-linejoin":"round","aria-hidden":"true"})) svg.setAttribute(name, value);
+  svg.classList.add("glyph");
+  const path = document.createElementNS(svg.namespaceURI, "path");
+  path.setAttribute("d", ICONS[key] || ICONS.folder);
+  svg.append(path);
+  return svg;
+}
+
+function fileType(name, mime = "") {
+  const ext = extensionOf(name);
+  if (mime.startsWith("image/") || /^(png|jpe?g|gif|webp|bmp|heic|heif|svg|avif|tiff?)$/.test(ext)) return ["image","purple"];
+  if (/^(mp4|m4[av]|mkv|avi|mov|wav|mp3|flac|ogg|webm)$/.test(ext) || /^(video|audio)\//.test(mime)) return ["media","pink"];
+  if (/^(zip|7z|rar|tar|gz|bz2|xz|tgz)$/.test(ext)) return ["archive","amber"];
+  if (/^(csv|xlsx?|xlsm|ods|tsv)$/.test(ext)) return ["doc","green"];
+  if (/^(pdf|pptx?|odp)$/.test(ext)) return ["doc","red"];
+  if (/^(docx?|txt|rtf|odt|md|pages|epub)$/.test(ext) || mime.startsWith("text/")) return ["doc","blue"];
+  return ["other","gray"];
+}
+
+function fileMark(name, mime) {
+  const ext = extensionOf(name);
+  const mark = make("span", "file-mark " + fileType(name, mime)[1]);
+  mark.setAttribute("aria-hidden", "true");
+  mark.append(make("b", "", ext === "—" ? "FILE" : ext.toUpperCase().slice(0,4)));
+  return mark;
+}
+
+function nameParts(name) {
+  const wrap = make("span","name-parts");
+  const ix = name.lastIndexOf(".");
+  const split = ix > 0 && name.length - ix <= 10 ? ix : name.length;
+  wrap.append(make("span","name-stem",name.slice(0,split)),make("span","name-ext",name.slice(split)));
+  wrap.title = name;
+  return wrap;
+}
+
 function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -89,12 +143,12 @@ function uid() {
   return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-function formatBytes(bytes, digits = 2) {
-  const value = Number(bytes) || 0;
-  if (value === 0) return "0 MB";
-  const mb = value / 1024 / 1024;
-  if (mb < 0.01) return `${(value / 1024).toFixed(1)} KB`;
-  return `${mb.toFixed(digits)} MB`;
+function formatBytes(bytes, digits = 1) {
+  let value = Number(bytes) || 0;
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit++; }
+  return Number(value.toFixed(unit === 0 ? 0 : digits)) + " " + units[unit];
 }
 
 function formatDate(value, withTime = true) {
@@ -230,6 +284,7 @@ function normalizeRecord(raw, kind = "file") {
     permissions: {
       canRename: Boolean(raw.permissions?.canRename ?? raw.canRename),
       canDelete: Boolean(raw.permissions?.canDelete ?? raw.canDelete),
+      canDownload: raw.permissions?.canDownload !== false,
       canCopy: raw.permissions?.canCopy !== false,
     },
     contentUrl: raw.contentUrl || raw.webViewLink || "",
@@ -244,8 +299,8 @@ function directSettings() {
   return {
     googleClientId: normalizeGoogleClientId(raw.GOOGLE_CLIENT_ID || CONFIG.GOOGLE_CLIENT_ID),
     folderInput: normalizeFolderInput(raw.FOLDER_INPUT || raw.DRIVE_FOLDER_ID || CONFIG.DRIVE_FOLDER_ID),
-    folderId: String(raw.DRIVE_FOLDER_ID || CONFIG.DRIVE_FOLDER_ID || "").trim(),
-    folderName: String(raw.DRIVE_FOLDER_NAME || CONFIG.DRIVE_FOLDER_NAME || "").trim(),
+    folderId: String(raw.DRIVE_FOLDER_ID ?? CONFIG.DRIVE_FOLDER_ID ?? "").trim(),
+    folderName: String(raw.DRIVE_FOLDER_NAME ?? CONFIG.DRIVE_FOLDER_NAME ?? "").trim(),
   };
 }
 
@@ -303,8 +358,10 @@ function expireDriveAuthorization({ preserveAccount = true } = {}) {
   state.tokenExpiresAt = 0;
   state.canManage = false;
   state.authNeedsReconnect = Boolean(preserveAccount && state.user);
+  state.googleSetupFeedback = null;
   if (preserveAccount && state.user) persistAuthSession();
   else localStorage.removeItem(AUTH_SESSION_KEY);
+  setSyncStatus("請重新登入 Google","checking");
   renderAccount();
   renderSettings();
 }
@@ -345,15 +402,36 @@ async function driveFetch(pathOrUrl, options = {}) {
   if (options.body && !(options.body instanceof Blob) && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json; charset=UTF-8");
   }
-  const response = await fetch(url, {
-    method: options.method || "GET",
-    headers,
-    body: options.body,
-    cache: options.cache || "no-store",
-  });
+  const token = state.accessToken;
+  const method = options.method || "GET";
+  const abort = new AbortController();
+  const cancel = () => abort.abort();
+  if (options.signal?.aborted) cancel();
+  options.signal?.addEventListener("abort", cancel, { once: true });
+  const timer = setTimeout(cancel, 45000);
+  let response;
+  try {
+    for (let attempt = 0;; attempt++) {
+      try {
+        response = await fetch(url, { method, headers, body: options.body, cache: options.cache || "no-store", signal: abort.signal });
+        if (method !== "GET" || attempt >= 2 || !(response.status >= 500 || response.status === 429)) break;
+        await response.body?.cancel();
+      } catch (error) {
+        if (method !== "GET" || attempt >= 2 || !navigator.onLine || abort.signal.aborted) throw error;
+      }
+      await wait(400 * 2 ** attempt);
+    }
+  } catch (error) {
+    if (abort.signal.aborted && !options.signal?.aborted) throw new Error("連線逾時，請重試");
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    // A raw response can still be reading its body; let the caller abort the stream.
+    if (!raw) options.signal?.removeEventListener("abort", cancel);
+  }
   if (!response.ok) {
     const error = await parseGoogleError(response);
-    if (response.status === 401) {
+    if (response.status === 401 && token === state.accessToken) {
       expireDriveAuthorization({ preserveAccount: true });
     }
     throw error;
@@ -389,7 +467,7 @@ function updateZipControls(kind) {
   const ui = zipUi(kind);
   if (!ui.button) return;
   ui.count.textContent = String(selected.size);
-  ui.button.disabled = selected.size === 0 || busy || !navigator.onLine || !hasDriveSession();
+  ui.button.disabled = selected.size === 0 || busy || !navigator.onLine || state.trashBusy;
   ui.button.classList.toggle("is-ready", selected.size > 0 && !busy && navigator.onLine && hasDriveSession());
   ui.button.setAttribute("aria-busy", busy ? "true" : "false");
   ui.button.firstChild.textContent = busy ? "打包中 " : "打包 ZIP ";
@@ -411,11 +489,7 @@ async function packageSelectedAsZip(kind) {
   const selected = isPhoto ? state.selectedPhotos : state.selectedFiles;
   const records = (isPhoto ? state.photos : state.files).filter((item) => selected.has(item.id));
   if (!records.length || state.zipBusy[kind]) return;
-  if (!hasDriveSession()) {
-    requestGoogleSignIn({ quiet: true });
-    showToast("Google 授權需要恢復；完成授權後請再按一次打包 ZIP", "error");
-    return;
-  }
+  if (!hasDriveSession()) return connectThen("zip", () => packageSelectedAsZip(kind));
   if (!navigator.onLine) {
     showToast("目前離線，無法下載並建立 ZIP", "error");
     return;
@@ -451,6 +525,7 @@ async function packageSelectedAsZip(kind) {
         max: records.length,
       });
       try {
+        if (!item.permissions.canDownload) throw new Error("沒有下載權限");
         const blob = await fetchDriveBlob(item.id);
         await builder.add(item.name || `item-${index + 1}`, blob, new Date(item.createdTime || Date.now()));
         completed += 1;
@@ -477,9 +552,13 @@ async function packageSelectedAsZip(kind) {
     const filename = `${isPhoto ? "DriveDock-Photos" : "DriveDock-Files"}-${zipTimestamp()}.zip`;
     triggerBlobDownload(zipBlob, filename);
 
-    selected.clear();
+    const unsuccessful = new Set(failed.map(entry=>entry.item.id));
+    for (const item of records) if (!unsuccessful.has(item.id)) selected.delete(item.id);
     if (isPhoto) renderPhotos();
-    else renderFiles();
+    else {
+      if (!selected.size) clearFileSelection();
+      renderFiles();
+    }
     setZipStatus(kind, {
       title: "ZIP 已建立",
       detail: failed.length ? `成功 ${completed} 個，失敗 ${failed.length} 個；ZIP 已開始下載` : `${completed} 個項目已開始下載`,
@@ -502,7 +581,7 @@ async function packageSelectedAsZip(kind) {
     setSyncStatus("ZIP 建立失敗", "offline");
   } finally {
     state.zipBusy[kind] = false;
-    updateZipControls(kind);
+    if (!isPhoto) syncSelection(); else updateZipControls(kind);
   }
 }
 
@@ -543,7 +622,8 @@ function publicDriveRecord(file, kind = "file") {
     permissions: {
       canRename: Boolean(capabilities.canRename ?? capabilities.canEdit),
       canDelete: Boolean(capabilities.canTrash ?? capabilities.canEdit),
-      canCopy: String(file.mimeType || "").startsWith("image/"),
+      canDownload: capabilities.canDownload !== false,
+      canCopy: capabilities.canDownload !== false && String(file.mimeType || "").startsWith("image/"),
     },
     contentUrl: file.webViewLink || "",
     thumbnailUrl: file.thumbnailLink || "",
@@ -590,7 +670,12 @@ function safeDownloadName(value = "download") {
     .replace(/[\u0000-\u001f\u007f\/\\:*?"<>|]/g, "_")
     .replace(/\s+/g, " ")
     .trim();
-  return (clean || "download").slice(0, 220);
+  if (!clean) return "download";
+  const ext = clean.match(/\.[a-z0-9]{1,12}$/i)?.[0] || "";
+  const stem = [...clean.slice(0, clean.length - ext.length)];
+  const encoder = new TextEncoder();
+  while (stem.length > 1 && encoder.encode(stem.join("") + ext).length > 235) stem.pop();
+  return stem.join("") + ext;
 }
 
 function triggerBlobDownload(blob, filename) {
@@ -608,48 +693,105 @@ function triggerBlobDownload(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
 }
 
-async function downloadDriveItem(item, button = null) {
-  if (!item?.id) {
-    showToast("找不到可下載的檔案 ID", "error");
-    return;
+// A single visible transfer keeps large blobs bounded on mobile.
+let transfer = null;
+let transferTimer;
+function clearTransfer() {
+  clearTimeout(transferTimer);
+  if (transfer?.controller) {
+    transfer.controller.abort();
+    state.downloadingIds.delete(transfer.item.id);
   }
-  if (!hasDriveSession()) {
-    requestGoogleSignIn({ quiet: true });
-    showToast("Google 授權需要恢復；完成授權後請再按一次下載", "error");
-    return;
+  if (transfer?.url) {
+    const url = transfer.url;
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
-  if (!navigator.onLine) {
-    showToast("目前離線，無法下載檔案", "error");
-    return;
-  }
-  if (state.downloadingIds.has(item.id)) return;
+  if (state.pendingAction?.type === "download") state.pendingAction = null;
+  transfer = null;
+  $("#save-download").removeAttribute("href");
+  $("#download-card").hidden = true;
+}
 
-  const originalText = button?.textContent || "";
-  state.downloadingIds.add(item.id);
-  if (button) {
-    button.disabled = true;
-    button.setAttribute("aria-busy", "true");
-    button.textContent = "下載中";
+function showTransfer(item, label, phase) {
+  $("#download-card").hidden = false;
+  $("#download-name").textContent = item.name || "檔案";
+  $("#download-status").textContent = label;
+  $("#download-progress").hidden = phase !== "working";
+  $("#download-retry").hidden = !["error", "auth"].includes(phase);
+  $("#download-retry").textContent = phase === "auth" ? "登入" : "重試";
+  $("#save-download").hidden = phase !== "done";
+  $("#close-download").setAttribute("aria-label", phase === "working" ? "取消下載" : "關閉下載通知");
+}
+
+async function downloadDriveItem(item, button = null) {
+  if (!item?.id) return showToast("找不到檔案", "error");
+  if (item.permissions?.canDownload === false) return showToast("此檔案未開放下載", "error");
+  if (transfer?.working) {
+    if (transfer.item.id !== item.id) showToast("正在下載其他檔案，多個檔案可選取後打包 ZIP");
+    return;
   }
-  setSyncStatus("下載檔案中");
+  clearTransfer();
+  const job = transfer = { item, controller: new AbortController(), working: false };
+  if (!navigator.onLine) return showTransfer(item, "目前離線，恢復網路後可重試", "error");
+  if (!hasDriveSession()) {
+    showTransfer(item, "登入後繼續下載", "auth");
+    return connectThen("download", () => downloadDriveItem(item));
+  }
+  job.working = true;
+  state.downloadingIds.add(item.id);
+  button?.setAttribute("aria-busy","true");
+  const progress = $("#download-progress");
+  progress.removeAttribute("value");
+  showTransfer(item, "正在準備下載…", "working");
+  let stall, monitor;
+  const watchdog = () => {
+    clearTimeout(stall);
+    stall = setTimeout(() => { job.timedOut = true; job.controller.abort(); }, monitor ? 60000 : 600000);
+  };
   try {
-    const blob = await fetchDriveBlob(item.id);
-    triggerBlobDownload(blob, item.name || "download");
-    showToast(`已建立本機下載：${item.name || "檔案"}`);
-    setSyncStatus("Drive 已同步", "online");
+    const endpoint = "files/" + encodeURIComponent(item.id) + "?alt=media&supportsAllDrives=true";
+    const response = await driveFetch(endpoint, { raw: true, signal: job.controller.signal });
+    const expected = Number(response.headers.get("content-length")) || Number(item.sizeBytes) || 0;
+    // Let the browser spool a stream to a Blob. Avoid retaining an additional
+    // array of all chunks in the JS heap, especially on phones.
+    let bytes = 0, lastPaint = -100;
+    monitor = typeof TransformStream === "function" && response.body?.pipeThrough;
+    watchdog();
+    const source = monitor ? new Response(response.body.pipeThrough(new TransformStream({
+      transform(chunk, target) {
+        target.enqueue(chunk);
+        if (job !== transfer) return;
+        bytes += chunk.byteLength;
+        watchdog();
+        if (performance.now() - lastPaint < 100) return;
+        lastPaint = performance.now();
+        if (expected) progress.value = Math.min(99, bytes * 100 / expected);
+        $("#download-status").textContent = formatBytes(bytes) + (expected ? " / " + formatBytes(expected) : "");
+      }
+    }))) : response;
+    const blob = (await source.blob()).slice(0, undefined, "application/octet-stream");
+    if (job !== transfer) return;
+    const length = Number(response.headers.get("content-length"));
+    if (!blob.size || response.status === 206 || (length && !response.headers.get("content-encoding") && blob.size !== length)) throw new Error("檔案不完整，請重試");
+    const link = $("#save-download");
+    job.url = URL.createObjectURL(blob);
+    link.href = job.url;
+    link.download = safeDownloadName(item.name);
+    link.rel = "noopener";
+    showTransfer(item, "已送出下載，未出現提示可再儲存", "done");
+    link.click();
+    transferTimer = setTimeout(clearTransfer, 20000);
   } catch (error) {
-    const detail = error?.status === 403
-      ? "目前帳戶沒有下載權限，或檔案擁有者已禁止下載"
-      : error?.message || "未知錯誤";
-    showToast(`下載失敗：${detail}`, "error");
-    setSyncStatus("下載失敗", "offline");
+    if (job !== transfer) return;
+    const message = job.timedOut ? "下載逾時" : error.status === 401 ? "授權過期，登入後繼續下載" :
+      error.status === 403 ? "此帳戶無下載權限，或已達下載上限" : error.status === 404 ? "檔案已移除或無權存取" :
+      !navigator.onLine ? "網路中斷，請重新連線" : error.message || "無法下載";
+    showTransfer(item, message, error.status === 401 ? "auth" : "error");
   } finally {
-    state.downloadingIds.delete(item.id);
-    if (button?.isConnected) {
-      button.disabled = false;
-      button.removeAttribute("aria-busy");
-      button.textContent = originalText || "下載";
-    }
+    clearTimeout(stall);
+    job.working = false;
+    if (transfer === job || transfer?.item.id !== item.id) state.downloadingIds.delete(item.id);
+    button?.removeAttribute("aria-busy");
   }
 }
 
@@ -758,9 +900,10 @@ async function createResumableSession(payload) {
     },
     body: JSON.stringify(metadata),
   });
+  if (response.status === 401) expireDriveAuthorization();
   if (!response.ok) throw await parseGoogleError(response);
   const uploadUrl = response.headers.get("location");
-  if (!uploadUrl) throw makeApiError("Google Drive 未回傳可續傳網址", 502, "UPLOAD_LOCATION_MISSING", true);
+  if (!uploadUrl || new URL(uploadUrl).origin !== new URL(DRIVE_UPLOAD_BASE).origin) throw makeApiError("Google Drive 未回傳可續傳網址", 502, "UPLOAD_LOCATION_MISSING", true);
   uploadSessions.set(uploadId, { fileId, appProperties, entity });
   return {
     uploadId,
@@ -775,7 +918,9 @@ async function finalizeResumableSession(uploadId) {
   const session = uploadSessions.get(uploadId);
   if (!session) throw makeApiError("找不到上傳工作，請重新上傳", 404, "UPLOAD_SESSION_NOT_FOUND");
   const metadata = await getDriveMetadata(session.fileId);
-  const appProperties = { ...(metadata.appProperties || session.appProperties), status: "ready" };
+  if (Number(metadata.size) !== Number(session.appProperties.expectedBytes) ||
+      metadata.appProperties?.uploadId !== uploadId || metadata.trashed) throw new Error("上傳內容未確認，請重試");
+  const appProperties = { ...metadata.appProperties, status: "ready" };
   const updated = await patchDriveMetadata(session.fileId, { appProperties });
   uploadSessions.delete(uploadId);
   return publicDriveRecord(updated, session.entity);
@@ -814,13 +959,23 @@ async function multipartUpdate(fileId, metadata, mediaBlob) {
   });
 }
 
-async function noteFromDriveFile(file) {
-  let content = {};
-  try {
-    const blob = await fetchDriveBlob(file.id);
-    content = JSON.parse(await blob.text());
-  } catch {
-    content = {};
+async function noteFromDriveFile(file, saved = null) {
+  const cache = state.noteCache;
+  let content = saved;
+  if (!content) {
+    const cached = state.noteCache.get(file.id);
+    try {
+      content = file.modifiedTime && cached?.modified === file.modifiedTime ? cached.content : JSON.parse(await (await fetchDriveBlob(file.id)).text());
+      if (!content || typeof content.content !== "string") throw new Error("備註格式不符");
+    } catch (error) {
+      if (error.status === 401) throw error;
+      return { id:file.id, title:file.name, content:"讀取失敗，請重新整理後再試", createdTime:file.createdTime,
+        uploader:driveUploader(file), attachments:[], permissions:{canEdit:false,canDelete:false} };
+    }
+  }
+  if (file.modifiedTime) {
+    cache.set(file.id,{modified:file.modifiedTime,content});
+    if (cache.size > 150) cache.delete(cache.keys().next().value);
   }
   const attachmentRows = Array.isArray(content.attachments)
     ? content.attachments
@@ -851,17 +1006,29 @@ async function noteFromDriveFile(file) {
 async function listNotes(pageSize = 25, pageToken = "") {
   const result = await listManagedFiles("note", { pageSize, pageToken, status: "published" });
   const notes = [];
+  const cache = state.noteCache;
   for (let index = 0; index < (result.files || []).length; index += 4) {
     const batch = (result.files || []).slice(index, index + 4);
-    const mapped = await Promise.all(batch.map(noteFromDriveFile));
+    if (cache !== state.noteCache) break;
+    const mapped = await Promise.all(batch.map(file=>noteFromDriveFile(file)));
     notes.push(...mapped);
   }
   return { notes, nextPageToken: result.nextPageToken || null, canManage: true };
 }
 
+function inWorkspace(file, entity) {
+  return !file.trashed && file.parents?.includes(currentFolderId()) && file.appProperties?.appId === APP_ID && file.appProperties.entity === entity;
+}
+
+async function trashNoteAttachment(id, noteId) {
+  const file = await getDriveMetadata(id);
+  if (!inWorkspace(file,"noteAttachment") || file.appProperties.noteId !== noteId) throw new Error("附件不屬於這則備註");
+  return patchDriveMetadata(id,{trashed:true},"id,trashed");
+}
+
 async function setAttachmentState(fileId, status, noteId = "") {
   const metadata = await getDriveMetadata(fileId);
-  if (metadata.appProperties?.entity !== "noteAttachment") throw makeApiError("附件分類不正確", 422, "INVALID_ATTACHMENT");
+  if (!inWorkspace(metadata,"noteAttachment")) throw makeApiError("附件分類不正確", 422, "INVALID_ATTACHMENT");
   const appProperties = { ...(metadata.appProperties || {}), status };
   if (noteId) appProperties.noteId = noteId;
   return patchDriveMetadata(fileId, { appProperties });
@@ -877,6 +1044,7 @@ async function createNote(payload) {
   const attachments = [];
   for (const id of attachmentIds) {
     const file = await getDriveMetadata(id);
+    if (!inWorkspace(file,"noteAttachment")) throw new Error("附件不存在或已移出目前資料夾");
     attachments.push({ id: file.id, name: file.name, sizeBytes: Number(file.size || 0), mimeType: file.mimeType });
   }
   const json = new Blob([JSON.stringify({ schema: 1, title, content, attachmentIds, attachments })], { type: "application/json" });
@@ -894,7 +1062,7 @@ async function createNote(payload) {
     },
   }, json);
   await Promise.allSettled(attachmentIds.map((id) => setAttachmentState(id, "attached", noteId)));
-  return noteFromDriveFile(created);
+  return noteFromDriveFile(created,{title,content,attachments,attachmentIds});
 }
 
 async function updateNote(noteFileId, payload) {
@@ -902,28 +1070,29 @@ async function updateNote(noteFileId, payload) {
   const content = String(payload.content || "").trim();
   if (!title || !content) throw makeApiError("備註標題與內容不能為空白", 400, "NOTE_REQUIRED");
   const metadata = await getDriveMetadata(noteFileId);
-  const previousBlob = await fetchDriveBlob(noteFileId);
-  let previous = {};
-  try { previous = JSON.parse(await previousBlob.text()); } catch { previous = {}; }
+  if (!inWorkspace(metadata,"note")) throw new Error("這則備註已移動或移除");
+  if (payload.baseModified && payload.baseModified !== metadata.modifiedTime) throw new Error("備註已在其他裝置變更，請複製目前內容並重新整理");
+  const previous = JSON.parse(await (await fetchDriveBlob(noteFileId)).text());
   const noteId = String(metadata.appProperties?.noteId || noteFileId).slice(0, 80);
   const attachmentIds = [...new Set((payload.attachmentIds || []).map(String))].slice(0, 20);
   const attachments = [];
   for (const id of attachmentIds) {
     const file = await getDriveMetadata(id);
+    if (!inWorkspace(file,"noteAttachment")) throw new Error("附件不存在或已移出目前資料夾");
     attachments.push({ id: file.id, name: file.name, sizeBytes: Number(file.size || 0), mimeType: file.mimeType });
   }
-  await Promise.allSettled(attachmentIds.map((id) => setAttachmentState(id, "attached", noteId)));
   const previousIds = new Set((previous.attachmentIds || previous.attachments?.map((item) => item.id) || []).map(String));
   const nextIds = new Set(attachmentIds);
   const removed = [...previousIds].filter((id) => !nextIds.has(id));
-  await Promise.allSettled(removed.map((id) => patchDriveMetadata(id, { trashed: true })));
   const json = new Blob([JSON.stringify({ schema: 1, title, content, attachmentIds, attachments })], { type: "application/json" });
   const updated = await multipartUpdate(noteFileId, {
     name: title.slice(0, 200),
     mimeType: "application/json",
     appProperties: metadata.appProperties || {},
   }, json);
-  return noteFromDriveFile(updated);
+  await Promise.allSettled(attachmentIds.map(id => setAttachmentState(id,"attached",noteId)));
+  await Promise.allSettled(removed.map(id => trashNoteAttachment(id,noteId)));
+  return noteFromDriveFile(updated,{title,content,attachments,attachmentIds});
 }
 
 async function deleteNote(noteFileId) {
@@ -948,7 +1117,7 @@ async function deleteNote(noteFileId) {
   // 先確認備註本身可移到垃圾桶；成功後再清理其附件，避免刪除失敗時先失去附件。
   await patchDriveMetadata(noteFileId, { trashed: true }, "id,trashed");
   const attachmentResults = await Promise.allSettled(
-    attachmentIds.map((id) => patchDriveMetadata(id, { trashed: true }, "id,trashed")),
+    attachmentIds.map(id => trashNoteAttachment(id,metadata.appProperties.noteId || noteFileId)),
   );
   return {
     id: noteFileId,
@@ -963,14 +1132,21 @@ async function storageCandidates(olderThanHours = 168) {
     ["file", "pending"],
     ["photo", "pending"],
     ["noteAttachment", "pending"],
-    ["noteAttachment", "ready"],
+    // Never remove finalized attachments automatically: a note may still reference them.
   ];
   const candidates = [];
   for (const [entity, status] of entities) {
-    const result = await listManagedFiles(entity, { pageSize: 1000, status });
-    for (const file of result.files || []) {
-      if (new Date(file.createdTime).getTime() < threshold) candidates.push(file);
-    }
+    const tokens = new Set();
+    let pageToken = "";
+    do {
+      const result = await listManagedFiles(entity, { pageSize: 250, status, pageToken });
+      for (const file of result.files || []) {
+        if (new Date(file.createdTime).getTime() < threshold && inWorkspace(file,entity)) candidates.push(file);
+      }
+      pageToken = result.nextPageToken;
+      if (pageToken && tokens.has(pageToken)) throw new Error("無法完成檢查，請稍後重試");
+      tokens.add(pageToken);
+    } while (pageToken);
   }
   return {
     candidates: candidates.map((file) => ({ id: file.id, name: file.name, sizeBytes: Number(file.size || 0) })),
@@ -1109,25 +1285,10 @@ async function api(path, options = {}) {
   throw makeApiError(`不支援的前端 API 路徑：${pathname}`, 404, "UNSUPPORTED_ROUTE");
 }
 
-async function apiAll(basePath, collectionKey, maxItems = 1000) {
-  const items = [];
-  let pageToken = "";
-  let canManage = false;
-  do {
-    const separator = basePath.includes("?") ? "&" : "?";
-    const result = await api(`${basePath}${pageToken ? `${separator}pageToken=${encodeURIComponent(pageToken)}` : ""}`);
-    items.push(...(result[collectionKey] || result.items || []));
-    canManage = Boolean(result.canManage ?? canManage);
-    pageToken = result.nextPageToken || "";
-  } while (pageToken && items.length < maxItems);
-  return { items: items.slice(0, maxItems), canManage };
-}
-
-
 const FILE_COLUMNS = {
   name: { label: "檔案名稱", sortable: true },
   uploader: { label: "上傳者", sortable: true },
-  sizeBytes: { label: "檔案大小 (MB)", sortable: true },
+  sizeBytes: { label: "大小", sortable: true },
   extension: { label: "副檔名", sortable: true },
   createdTime: { label: "上傳時間", sortable: true },
 };
@@ -1144,12 +1305,12 @@ const state = {
   tokenClientId: "",
   authNeedsReconnect: false,
   authRequestInFlight: false,
-  authRefreshGestureBound: false,
   googleIdentityStatus: "idle",
   googleIdentityError: "",
   files: [],
   photos: [],
   notes: [],
+  noteCache: new Map(),
   filesLoaded: false,
   photosLoaded: false,
   notesLoaded: false,
@@ -1159,6 +1320,16 @@ const state = {
   sort: readLocalJson("drivedock_file_sort", { key: "createdTime", direction: "desc" }),
   columnOrder: readLocalJson("drivedock_column_order", DEFAULT_COLUMN_ORDER).filter((key) => FILE_COLUMNS[key]),
   fileSearch: "",
+  fileFilter: "all",
+  fileLimit: 50,
+  photoLimit: 36,
+  loading: {},
+  lastRead: {},
+  errors: {},
+  pendingAction: null,
+  booted: false,
+  trashBusy: false,
+  noteBusy: false,
   photoFilter: "all",
   upload: {
     kind: "file",
@@ -1345,7 +1516,7 @@ async function checkForAppUpdate({ manual = false, autoApply = true } = {}) {
 }
 
 function updateWouldInterruptWork() {
-  return state.upload.active || state.zipBusy.files || state.zipBusy.photos ||
+  return busyWorkspace() || unresolvedItems().length || state.authRequestInFlight || transfer?.url ||
     state.googleSetupBusy || state.googleSetupDirty || state.downloadingIds.size > 0 ||
     state.deletingNoteIds.size > 0 || Boolean(state.copyingPhotoId) ||
     Boolean($("#note-modal:not([hidden]), #rename-modal:not([hidden]), #upload-modal:not([hidden])"));
@@ -1412,6 +1583,13 @@ async function applyAppUpdate({ automatic = false } = {}) {
       candidate.postMessage({ type: "SKIP_WAITING" });
       await waitForWorkerState(candidate, ["activated"]);
     }
+    if (updateWouldInterruptWork()) {
+      state.version.updating = false;
+      renderVersionInfo();
+      if (automatic) deferAutomaticUpdate();
+      else showToast("操作完成後，請再按套用更新");
+      return;
+    }
     sessionStorage.setItem("drivedock_update_notice", `已更新至 ${formatVersion(receivedVersion)}`);
     location.reload();
   } catch (error) {
@@ -1452,18 +1630,15 @@ function applyRoute() {
   $("#page-eyebrow").textContent = ROUTES[state.route].eyebrow;
   document.title = `${ROUTES[state.route].title} · 雲匣 DriveDock`;
 
-  if (state.route === "files") loadFiles();
-  if (state.route === "notes") loadNotes();
-  if (state.route === "photos") loadPhotos();
+  void loadCurrent();
   if (state.route === "settings") {
-    renderSettings();
     if (state.canManage && !state.adminSettings && !state.googleSetupBusy) void loadAdminSettings();
   }
 
   const query = location.hash.split("?")[1] || "";
-  if (state.route === "files" && new URLSearchParams(query).get("upload") === "file") {
+  if (state.booted && state.route === "files" && new URLSearchParams(query).get("upload") === "file") {
     history.replaceState(null, "", `${location.pathname}${location.search}#files`);
-    openUpload("file");
+    if (hasDriveSession() && currentFolderId()) openUpload("file");
   }
   $("#main-content").focus({ preventScroll: true });
 }
@@ -1496,8 +1671,8 @@ function setSyncStatus(label, status = "checking") {
 function applyTheme(theme, persist = true) {
   const next = theme === "light" ? "light" : "dark";
   document.documentElement.dataset.theme = next;
-  $("meta[name='theme-color']")?.setAttribute("content", next === "dark" ? "#0c1627" : "#eef3fa");
-  $("#theme-toggle").textContent = next === "dark" ? "☼" : "☾";
+  $("meta[name='theme-color']")?.setAttribute("content", next === "dark" ? "#0d1524" : "#f3f6fb");
+  $("#theme-toggle").replaceChildren(glyph(next === "dark" ? "sun" : "moon"));
   $("#theme-toggle").setAttribute("aria-label", next === "dark" ? "切換亮色模式" : "切換深色模式");
   $("#setting-theme-toggle").textContent = next === "dark" ? "切換為淺色" : "切換為深色";
   if (persist) localStorage.setItem("drivedock_theme", next);
@@ -1645,6 +1820,7 @@ function renderAccount() {
   $("#settings-account-name").textContent = user?.name || "Google 帳戶";
   $("#settings-account-status").textContent = authorized ? "Google 帳戶已登入" : remembered ? "帳號已記住，授權待恢復" : "尚未登入";
   $("#settings-account-action").textContent = authorized ? "登出" : "連接";
+  $("#settings-account-action").toggleAttribute("data-new",!authorized && !user && !state.googleClientId);
   renderGoogleSetup();
 }
 
@@ -1677,24 +1853,28 @@ async function finishGoogleAuthorization(response) {
   if (!response?.access_token) {
     throw makeApiError(response?.error_description || response?.error || "Google 未回傳存取權杖", 401, "TOKEN_FAILED");
   }
-  state.accessToken = response.access_token;
-  state.tokenExpiresAt = Date.now() + Math.max(60, Number(response.expires_in || 3600)) * 1000;
-  state.authNeedsReconnect = false;
-  state.authRequestInFlight = false;
-  localStorage.setItem("drivedock_oauth_granted", "1");
-
+  const previousUser = state.user?.id;
+  const previousFolder = currentFolderId();
   const userResponse = await fetch(GOOGLE_USERINFO_URL, {
-    headers: { Authorization: `Bearer ${state.accessToken}` },
-    cache: "no-store",
+    headers: { Authorization: "Bearer " + response.access_token },
+    cache: "no-store", signal: AbortSignal.timeout(20000),
   });
   if (!userResponse.ok) throw await parseGoogleError(userResponse);
   const profile = await userResponse.json();
+  state.accessToken = response.access_token;
+  state.tokenExpiresAt = Date.now() + Math.max(60, Number(response.expires_in || 3600)) * 1000;
+  state.authNeedsReconnect = false;
+  localStorage.setItem("drivedock_oauth_granted","1");
   state.user = {
     id: String(profile.sub || profile.id || profile.email || ""),
     name: profile.name || profile.email || "Google 使用者",
     email: profile.email || "",
     picture: profile.picture || "",
   };
+  if (previousUser && state.user.id !== previousUser) {
+    resetWorkspace();
+    showToast("已切換帳戶，請重新選取檔案");
+  }
   state.canManage = true;
   persistAuthSession();
   renderAccount();
@@ -1723,16 +1903,27 @@ async function finishGoogleAuthorization(response) {
       state.googleSetupDirty = false;
       setGoogleSetupFeedback("success", "已連接");
     } catch (error) {
+      state.authRequestInFlight = false;
+      state.pendingAction = null;
       setGoogleSetupFeedback("error", "資料夾驗證失敗");
       showToast(`Google 已登入，但資料夾無法使用：${error.message}`, "error");
     }
   }
 
-  state.filesLoaded = false;
-  state.photosLoaded = false;
-  state.notesLoaded = false;
-  await Promise.all([loadFiles(true), loadPhotos(true), loadNotes(true)]);
+  const action = state.pendingAction;
+  state.pendingAction = null;
+  state.authRequestInFlight = false;
+  if (state.pendingFolderInput || !currentFolderId()) { connectionSettings(); return; }
+  if (previousFolder && previousFolder !== currentFolderId()) resetWorkspace();
+  state.filesLoaded = state.notesLoaded = state.photosLoaded = false;
   renderSettings();
+  updateOnlineStatus();
+  void loadCurrent(true);
+  if (action && action.until > Date.now() && (!action.key || action.key === accountKey()) && currentFolderId()) {
+    void action.run();
+    return;
+  }
+  if (state.route === "settings" && currentFolderId()) location.hash = "#files";
   showToast(`已連接 ${state.user.name} 的 Google Drive`);
 }
 
@@ -1744,9 +1935,9 @@ function initializeGoogleSignIn(attempt = 0, force = false) {
     client_id: clientId,
     scope: GOOGLE_OAUTH_SCOPE,
     callback: (response) => {
-      state.authRequestInFlight = false;
       void finishGoogleAuthorization(response).catch((error) => {
         state.authRequestInFlight = false;
+        state.pendingAction = null;
         state.authNeedsReconnect = Boolean(state.user);
         showToast(`Google 授權失敗：${error.message}`, "error");
         renderAccount();
@@ -1754,6 +1945,7 @@ function initializeGoogleSignIn(attempt = 0, force = false) {
     },
     error_callback: (error) => {
       state.authRequestInFlight = false;
+      state.pendingAction = null;
       state.authNeedsReconnect = Boolean(state.user);
       const reason = error?.message || error?.type || "請確認 OAuth 網域設定";
       if (error?.type !== "popup_closed") showToast(`Google 授權視窗失敗：${reason}`, "error");
@@ -1817,19 +2009,12 @@ async function requestGoogleSignIn(options = {}) {
   }
 }
 
-function maybeRefreshAuthorizationFromGesture(event) {
-  if (!state.user || state.authRequestInFlight || !navigator.onLine) return;
-  const trigger = event?.target?.closest?.("button, a, [role='button']");
-  if (!trigger || trigger.closest("#google-signout, #copy-photo, .photo-copy-action, [data-close-modal]")) return;
-  const expiresSoon = !hasDriveSession() || Number(state.tokenExpiresAt || 0) - Date.now() < AUTH_REFRESH_LEAD_MS;
-  if (!expiresSoon) return;
-  requestGoogleSignIn({ quiet: true });
-}
-
 async function signOut() {
+  if (!canSwitch()) return;
   const token = state.accessToken;
+  resetWorkspace();
   if (token && globalThis.google?.accounts?.oauth2?.revoke) {
-    await new Promise((resolve) => globalThis.google.accounts.oauth2.revoke(token, resolve));
+    try { globalThis.google.accounts.oauth2.revoke(token, () => {}); } catch { /* local sign-out still succeeds */ }
   }
   if (state.photoObjectUrl) URL.revokeObjectURL(state.photoObjectUrl);
   state.photoObjectUrl = "";
@@ -1845,6 +2030,8 @@ async function signOut() {
   state.notesLoaded = false;
   state.authNeedsReconnect = false;
   state.authRequestInFlight = false;
+  state.pendingFolderInput = "";
+  state.googleSetupFeedback = null;
   clearPersistedAuth();
   renderAccount();
   renderFiles();
@@ -1853,7 +2040,7 @@ async function signOut() {
   renderSettings();
   closeAccountMenu();
   setSyncStatus("請登入 Google", "offline");
-  showToast("已撤銷此裝置的 Google Drive 授權");
+  showToast("已登出此裝置");
 }
 
 function toggleAccountMenu() {
@@ -1876,11 +2063,10 @@ function uploaderLabel(record) {
 
 function getVisibleFiles() {
   const search = state.fileSearch.trim().toLocaleLowerCase("zh-Hant");
-  const filtered = search
-    ? state.files.filter((record) =>
-        `${record.name} ${uploaderLabel(record)} ${record.extension}`.toLocaleLowerCase("zh-Hant").includes(search),
-      )
-    : [...state.files];
+  const filtered = state.files.filter((record) => {
+    if (state.fileFilter !== "all" && fileType(record.name, record.mimeType)[0] !== state.fileFilter) return false;
+    return !search || (record.name + " " + uploaderLabel(record) + " " + record.extension).toLocaleLowerCase("zh-Hant").includes(search);
+  });
   const { key, direction } = state.sort;
   const multiplier = direction === "asc" ? 1 : -1;
   return filtered.sort((a, b) => {
@@ -1935,24 +2121,17 @@ function renderFileHead() {
   all.type = "checkbox";
   all.id = "select-all-files";
   all.setAttribute("aria-label", "選取目前列表全部檔案");
-  const visibleIds = getVisibleFiles().map((record) => record.id);
-  const selectedVisible = visibleIds.filter((id) => state.selectedFiles.has(id)).length;
-  all.checked = visibleIds.length > 0 && selectedVisible === visibleIds.length;
-  all.indeterminate = selectedVisible > 0 && selectedVisible < visibleIds.length;
-  all.addEventListener("change", () => {
-    visibleIds.forEach((id) => (all.checked ? state.selectedFiles.add(id) : state.selectedFiles.delete(id)));
-    renderFiles();
-  });
-  selectTh.append(all);
+  all.addEventListener("change",selectResults);
+  const allHit = make("label","file-select-hit");
+  allHit.append(all);
+  selectTh.append(allHit);
   row.append(selectTh);
 
   const downloadTh = make("th", "", "下載");
   downloadTh.scope = "col";
-  row.append(downloadTh);
 
-  const editTh = make("th", "", "編輯");
+  const editTh = make("th", "", "改名");
   editTh.scope = "col";
-  row.append(editTh);
 
   state.columnOrder.forEach((key, index) => {
     const config = FILE_COLUMNS[key];
@@ -2038,145 +2217,299 @@ function renderFileHead() {
 function buildFileCell(record, key) {
   const td = make("td");
   td.dataset.column = key;
-  td.dataset.label = FILE_COLUMNS[key].label;
   if (key === "name") {
-    const wrapper = make("div", "file-name-cell");
-    wrapper.append(make("span", "file-type-icon", record.extension === "—" ? "FILE" : record.extension.slice(0, 4)));
-    const copy = make("span");
-    const name = make("button", "file-name-download", record.name);
+    const name = make("button", "file-name-download");
     name.type = "button";
-    name.title = `下載 ${record.name}`;
+    name.title = "下載 " + record.name;
     name.setAttribute("aria-label", name.title);
+    const copy = make("span","file-caption");
+    copy.append(nameParts(record.name),make("small","",formatBytes(record.sizeBytes) + " · " + formatDate(record.createdTime,false)));
+    name.append(fileMark(record.name,record.mimeType),copy);
     name.addEventListener("click", () => downloadDriveItem(record, name));
-    copy.append(name, make("small", "", `${formatBytes(record.sizeBytes)} · ${formatDate(record.createdTime, false)}`));
-    wrapper.append(copy);
-    td.append(wrapper);
+    td.append(name);
   } else if (key === "uploader") {
     td.append(makeUploaderCell(record));
-  } else if (key === "sizeBytes") {
-    td.textContent = formatBytes(record.sizeBytes);
-  } else if (key === "extension") {
-    td.textContent = record.extension === "—" ? "—" : `.${record.extension}`;
-  } else if (key === "createdTime") {
-    const stack = make("span", "cell-stack");
-    stack.append(make("strong", "", formatDate(record.createdTime)));
-    stack.append(make("small", "", new Intl.RelativeTimeFormat("zh-TW", { numeric: "auto" }).format(
-      Math.round((new Date(record.createdTime).getTime() - Date.now()) / 86400000),
-      "day",
-    )));
-    td.append(stack);
+    td.title = uploaderLabel(record);
+  } else if (key === "sizeBytes") td.textContent = formatBytes(record.sizeBytes);
+  else if (key === "extension") td.textContent = record.extension.toUpperCase();
+  else if (key === "createdTime") {
+    const stamp = formatDate(record.createdTime);
+    td.title = stamp;
+    td.textContent = stamp;
   }
   return td;
 }
 
-function renderFiles() {
-  renderFileHead();
-  const records = getVisibleFiles();
-  const body = $("#file-table-body");
-  const fragment = document.createDocumentFragment();
-  records.forEach((record) => {
-    const row = make("tr", state.selectedFiles.has(record.id) ? "is-selected" : "");
-    const selectTd = make("td");
-    selectTd.dataset.column = "select";
-    selectTd.dataset.label = "選取";
-    const checkbox = make("input");
-    checkbox.type = "checkbox";
-    checkbox.checked = state.selectedFiles.has(record.id);
-    checkbox.setAttribute("aria-label", `選取 ${record.name}`);
-    checkbox.addEventListener("change", () => {
-      if (checkbox.checked) state.selectedFiles.add(record.id);
-      else state.selectedFiles.delete(record.id);
-      renderFiles();
-    });
-    const selectHit = make("label", "file-select-hit");
-    selectHit.append(checkbox);
-    selectTd.append(selectHit);
-    row.append(selectTd);
-
-    const downloadTd = make("td");
-    downloadTd.dataset.column = "download";
-    downloadTd.dataset.label = "下載";
-    const download = make("button", "row-action row-action-text file-download-action", state.downloadingIds.has(record.id) ? "下載中" : "下載");
-    download.type = "button";
-    download.disabled = state.downloadingIds.has(record.id) || !navigator.onLine;
-    download.setAttribute("aria-label", `下載 ${record.name}`);
-    download.addEventListener("click", () => downloadDriveItem(record, download));
-    downloadTd.append(download);
-    row.append(downloadTd);
-
-    const editTd = make("td");
-    editTd.dataset.column = "edit";
-    editTd.dataset.label = "編輯";
-    const edit = make("button", "row-action", "✎");
-    edit.type = "button";
-    edit.disabled = !record.permissions.canRename;
-    edit.title = edit.disabled ? "只有檔案上傳者或管理員可以重新命名" : `重新命名 ${record.name}`;
-    edit.setAttribute("aria-label", edit.title);
-    edit.addEventListener("click", () => openRename(record));
-    editTd.append(edit);
-    row.append(editTd);
-    state.columnOrder.forEach((key) => row.append(buildFileCell(record, key)));
-    row.append(downloadTd, editTd);
-    fragment.append(row);
+function fileRow(record) {
+  const row = make("tr");
+  row.dataset.fileId = record.id;
+  const selectTd = make("td");
+  selectTd.dataset.column = "select";
+  const checkbox = make("input");
+  checkbox.type = "checkbox";
+  checkbox.setAttribute("aria-label", "選取 " + record.name);
+  checkbox.addEventListener("change", () => {
+    if (checkbox.checked) state.selectedFiles.add(record.id);
+    else state.selectedFiles.delete(record.id);
+    syncSelection();
   });
-  body.replaceChildren(fragment);
-  $("#file-count").textContent = String(records.length);
-  const selectAll = $("#mobile-select-all");
-  const selectedVisible = records.filter((record) => state.selectedFiles.has(record.id)).length;
-  selectAll.checked = records.length > 0 && selectedVisible === records.length;
-  selectAll.indeterminate = selectedVisible > 0 && selectedVisible < records.length;
-  selectAll.disabled = records.length === 0;
-  $("#mobile-file-sort").value = `${state.sort.key}:${state.sort.direction}`;
-  $("#files-folder-label").textContent = `Google Drive / ${directSettings().folderName || "指定資料夾"}`;
-  if (state.selectedFiles.size) $("#page-files").classList.add("is-selecting");
-  $("#toggle-file-selection").setAttribute("aria-pressed", String($("#page-files").classList.contains("is-selecting")));
-  $("#toggle-file-selection").textContent = $("#page-files").classList.contains("is-selecting") ? "完成選取" : "選取";
-  $("#file-summary-count").textContent = String(records.length);
-  $("#file-summary-size").textContent = formatBytes(records.reduce((sum, record) => sum + record.sizeBytes, 0));
-  const latestRecord = records.reduce((latest, record) => {
-    if (!latest) return record;
-    return new Date(record.createdTime) > new Date(latest.createdTime) ? record : latest;
-  }, null);
-  $("#file-summary-latest").textContent = latestRecord ? formatDate(latestRecord.createdTime, false) : "—";
-  $("#file-summary-latest-name").textContent = latestRecord ? latestRecord.name : "尚無檔案";
-  $("#file-empty").hidden = records.length > 0;
-  $("#file-table").hidden = records.length === 0;
-  $("#selected-file-count").textContent = String(state.selectedFiles.size);
-  $("#delete-files").disabled = state.selectedFiles.size === 0 || !state.canManage || !navigator.onLine;
-  updateZipControls("files");
-  $("#file-permission-note").lastElementChild.textContent = hasDriveSession()
-    ? "重新命名與刪除權限依目前登入帳戶在 Google Drive 的實際權限決定。"
-    : "請先登入 Google，才能讀取與管理指定資料夾。";
+  const hit = make("label", "file-select-hit");
+  hit.append(checkbox);
+  selectTd.append(hit);
+  row.append(selectTd);
+  state.columnOrder.forEach((key) => row.append(buildFileCell(record, key)));
+  for (const key of ["download","edit"]) {
+    const dl = key === "download";
+    const td = make("td");
+    td.dataset.column = key;
+    const action = make("button", dl ? "row-action file-download-action" : "row-action edit-action");
+    action.type = "button";
+    action.append(glyph(dl ? "download" : "pencil"));
+    action.disabled = !dl && !record.permissions.canRename;
+    action.title = action.disabled ? "沒有重新命名權限" : (dl ? "下載 " : "重新命名 ") + record.name;
+    action.setAttribute("aria-label",action.title);
+    action.addEventListener("click", () => dl ? downloadDriveItem(record,action) : openRename(record));
+    td.append(action);
+    row.append(td);
+  }
+  return row;
 }
 
-async function loadFiles(force = false) {
-  if (!hasDriveSession() || !currentFolderId()) {
-    state.files = [];
-    state.filesLoaded = false;
-    state.selectedFiles.clear();
-    renderFiles();
-    setSyncStatus(hasDriveSession() ? "請設定 Drive 資料夾" : "請登入 Google", hasDriveSession() ? "checking" : "offline");
+let currentResults = [];
+function syncSelection() {
+  const count = state.selectedFiles.size;
+  const page = $("#page-files");
+  if (count) page.classList.add("is-selecting");
+  const selecting = page.classList.contains("is-selecting");
+  $("#toggle-file-selection").setAttribute("aria-pressed",String(selecting));
+  $("#toggle-file-selection").textContent = selecting ? "完成" : "選取";
+  $("#batch-line").hidden = !selecting;
+  $("#selection-summary").textContent = "已選 " + count;
+  $("#selected-file-count").textContent = String(count);
+  $("#delete-files").disabled = !count || !navigator.onLine || state.trashBusy || state.zipBusy.files;
+  for (const node of $$("#mobile-select-all, #select-all-files")) {
+    node.checked = count > 0 && count === currentResults.length;
+    node.indeterminate = count > 0 && count < currentResults.length;
+    node.disabled = !currentResults.length;
+    node.title = "選取所有符合條件的 " + currentResults.length + " 個檔案";
+  }
+  for (const row of $$("#file-table-body tr")) {
+    const checked = state.selectedFiles.has(row.dataset.fileId);
+    row.classList.toggle("is-selected",checked);
+    $("input",row).checked = checked;
+  }
+  updateZipControls("files");
+}
+
+function clearFileSelection() {
+  state.selectedFiles.clear();
+  $("#page-files").classList.remove("is-selecting");
+}
+function resetResults() {
+  clearFileSelection();
+  state.fileLimit = 50;
+  renderFiles();
+}
+function clearFilters() {
+  state.fileSearch = $("#file-search").value = "";
+  state.fileFilter = "all";
+  resetResults();
+}
+function selectResults(event) {
+  state.selectedFiles = new Set(event.target.checked ? currentResults.map(file => file.id) : []);
+  syncSelection();
+}
+
+function renderFileSurface() {
+  const connected = hasDriveSession() && currentFolderId();
+  const ready = Boolean(connected || state.files.length);
+  const filtered = Boolean(state.fileSearch.trim() || state.fileFilter !== "all");
+  const loading = Boolean(state.loading.files);
+  const setup = !state.googleClientId || !directSettings().folderInput || (hasDriveSession() && !currentFolderId());
+  $("#page-files").classList.toggle("welcome",!ready);
+  $("#library-panel").hidden = !ready;
+  $("#refresh-files").disabled = loading;
+  $("#refresh-files").classList.toggle("spin",loading);
+  $("#files-folder-label").textContent = currentFolderId() ? (directSettings().folderName || "Google Drive") : "尚未連接資料夾";
+  $("#shelf-title").textContent = ready ? "拖曳檔案到這裡" : setup ? "連接你的 Google Drive" : "登入雲匣";
+  $("#shelf-description").textContent = ready ? "可一次上傳多個檔案，單檔最大 " + formatBytes(CONFIG.MAX_FILE_BYTES) :
+    setup ? "用同一個資料夾，在手機和電腦間傳檔。" : "重新連線後，即可查看你的檔案、備註與相片。";
+  const btn = $("#shelf-action");
+  btn.replaceChildren(glyph(ready ? "upload" : "connect"),ready ? "選擇檔案" : setup ? "設定連線" : "使用 Google 登入");
+  const empty = $("#file-empty");
+  empty.hidden = currentResults.length > 0;
+  $("#file-table").hidden = !empty.hidden;
+  $("#toggle-file-selection").disabled = !currentResults.length;
+  if (empty.hidden) return;
+  const error = state.errors.files || !navigator.onLine;
+  $("h3",empty).textContent = loading ? "正在同步…" : error ? "暫時無法讀取" : filtered ? "沒有符合的檔案" : "尚未上傳檔案";
+  $("p",empty).textContent = loading ? "正在取得檔案清單" : error ? (navigator.onLine ? state.errors.files : "請檢查網路連線") :
+    filtered ? "試試其他檔名或類型。" : "上傳後，點檔名或下載圖示即可儲存到這台裝置。";
+  $("#empty-action").hidden = loading;
+  $("#empty-action").textContent = error ? "重新整理" : filtered ? "清除篩選" : "上傳檔案";
+}
+
+function renderFiles() {
+  currentResults = getVisibleFiles();
+  const ids = new Set(currentResults.map(r => r.id));
+  for (const id of state.selectedFiles) if (!ids.has(id)) state.selectedFiles.delete(id);
+  renderFileHead();
+  const fragment = document.createDocumentFragment();
+  for (const record of currentResults.slice(0,state.fileLimit)) fragment.append(fileRow(record));
+  $("#file-table-body").replaceChildren(fragment);
+  $("#file-count").textContent = String(currentResults.length);
+  $("#file-summary-size").textContent = formatBytes(currentResults.reduce((sum,r) => sum + r.sizeBytes,0));
+  $("#mobile-file-sort").value = state.sort.key + ":" + state.sort.direction;
+  $$("[data-kind]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.kind === state.fileFilter)));
+  $("#more-files").hidden = currentResults.length <= state.fileLimit;
+  $("#more-files").textContent = "顯示更多（" + state.fileLimit + " / " + currentResults.length + "）";
+  syncSelection();
+  renderFileSurface();
+}
+
+function accountKey() {
+  return [state.googleClientId, state.user?.id || state.user?.email || "", currentFolderId()].join("|");
+}
+function connectionSettings() {
+  $("#connection-settings").open = true;
+  location.hash = "#settings";
+  if (state.route === "settings") $("#connection-settings").scrollIntoView({block:"start"});
+}
+
+function connectThen(type, run) {
+  if (!state.googleClientId || !directSettings().folderInput || (hasDriveSession() && !currentFolderId())) return connectionSettings();
+  if (!navigator.onLine) return showToast("請先連上網路", "error");
+  if (state.authRequestInFlight) return showToast("正在等待 Google 登入");
+  if (busyWorkspace()) return showToast("請等待目前操作結束後再登入");
+  const action = { type, run, key: state.user && currentFolderId() ? accountKey() : "", until: Date.now()+180000 };
+  state.pendingAction = action;
+  void requestGoogleSignIn().then(started => {
+    if (!started && state.pendingAction === action) state.pendingAction = null;
+  });
+}
+function resetWorkspace() {
+  state.loading = {};
+  state.errors = {};
+  state.lastRead = {};
+  state.files = []; state.photos = []; state.notes = [];
+  state.filesLoaded = state.photosLoaded = state.notesLoaded = false;
+  clearFileSelection();
+  state.selectedPhotos.clear();
+  state.photoPngCache.clear();
+  state.pendingAction = null;
+  state.nextNotes = "";
+  state.noteCache = new Map();
+  state.noteExistingAttachments = [];
+  state.noteAttachments = [];
+  state.upload.queue = [];
+  state.upload.notice = "";
+  uploadSessions.clear();
+  clearTransfer();
+  $("#note-form").reset();
+  $("#rename-form").reset();
+  for (const modal of $$(".modal-backdrop:not([hidden])")) closeModal(modal);
+  for (const panel of $$(".zip-progress-panel")) panel.hidden = true;
+  renderUploadQueue();
+  clearFilters();
+  renderPhotos();
+  renderNotes();
+}
+function busyWorkspace() {
+  return state.upload.active || state.noteBusy || state.trashBusy || state.zipBusy.files ||
+    state.zipBusy.photos || state.downloadingIds.size || state.deletingNoteIds.size || state.renameBusy;
+}
+function canSwitch() {
+  if (busyWorkspace() || state.authRequestInFlight || state.googleSetupBusy) {
+    showToast("請先完成目前的傳輸或編輯", "error");
+    return false;
+  }
+  if (unresolvedItems().length) {
+    showToast("請先完成或清空上傳佇列", "error");
+    return false;
+  }
+  return true;
+}
+
+function loadCurrent(force = false) {
+  if (!state.booted) return;
+  if (state.route === "settings") return renderSettings();
+  return loadCollection(state.route, force);
+}
+
+const renderViews = {files:renderFiles, photos:renderPhotos, notes:renderNotes};
+const loadFiles = (force = false) => loadCollection("files",force);
+const loadPhotos = (force = false) => loadCollection("photos",force);
+const loadNotes = (force = false) => loadCollection("notes",force);
+
+async function loadCollection(route, force = false, append = false) {
+  const active = () => route === state.route;
+  const render = renderViews[route];
+  if (!hasDriveSession() || !currentFolderId() || !navigator.onLine) {
+    render(); updateOnlineStatus();
     return;
   }
-  if (state.filesLoaded && !force) {
-    renderFiles();
-    return;
-  }
-  setSyncStatus("同步檔案中");
+  if (!force && (state.loading[route] || (state[route+"Loaded"] && Date.now()-state.lastRead[route] < 15000))) return;
+  const ticket = {};
+  state.loading[route] = ticket;
+  const key = accountKey();
+  const valid = () => state.loading[route] === ticket && key === accountKey();
+  state.errors[route] = "";
+  if (active()) setSyncStatus("同步" + ROUTES[route].title + "中");
+  if (route === "files") renderFileSurface();
+  else $("#refresh-"+route).disabled = true;
   try {
-    const result = await apiAll("/api/files?kind=file&orderBy=createdTime&direction=desc&pageSize=100", "files");
-    state.files = result.items.map((item) => normalizeRecord(item, "file"));
-    state.canManage = Boolean(result.canManage ?? state.canManage);
-    state.filesLoaded = true;
-    state.selectedFiles.clear();
-    renderFiles();
-    renderAccount();
-    setSyncStatus("Drive 已同步", "online");
+    if (route === "notes") {
+      const start = append ? state.nextNotes : "";
+      const result = await listNotes(25, start);
+      if (!valid()) return;
+      const notes = result.notes.map(normalizeNote);
+      if (append) state.notes = [...new Map([...state.notes,...notes].map(n=>[n.id,n])).values()];
+      else state.notes = notes;
+      state.nextNotes = result.nextPageToken;
+    } else {
+      const items = new Map();
+      const tokens = new Set();
+      const kind = route === "files" ? "file" : "photo";
+      let pageToken = "";
+      do {
+        const page = await listManagedFiles(kind,{ pageSize:250, pageToken });
+        if (!valid()) return;
+        for (const raw of page.files || []) items.set(raw.id, publicDriveRecord(raw,kind));
+        pageToken = page.nextPageToken || "";
+        if (pageToken && tokens.has(pageToken)) throw new Error("清單讀取中斷，請重新整理");
+        tokens.add(pageToken);
+        if (!state[route].length && pageToken && items.size) {
+          state[route] = [...items.values()];
+          render();
+        }
+      } while (pageToken);
+      state[route] = [...items.values()];
+      if (route === "photos") for (const id of state.selectedPhotos) if (!items.has(id)) state.selectedPhotos.delete(id);
+    }
+    state[route+"Loaded"] = true;
+    state.lastRead[route] = Date.now();
+    if (active()) setSyncStatus("Drive 已同步", "online");
   } catch (error) {
-    setSyncStatus("Drive 連線失敗", "offline");
-    showToast(`無法載入檔案：${error.message}`, "error");
-    renderFiles();
+    if (!valid()) return;
+    state.errors[route] = error.status === 401 ? "請重新登入 Google" : error.message;
+    state[route+"Loaded"] = false;
+    if (active()) {
+      setSyncStatus("同步失敗","offline");
+      showToast("無法同步" + ROUTES[route].title + "：" + state.errors[route], "error");
+    }
+  } finally {
+    if (valid()) {
+      delete state.loading[route];
+      $("#refresh-"+route).disabled = false;
+      render();
+    }
   }
+}
+
+function foregroundRefresh() {
+  if (!state.booted || document.hidden || !navigator.onLine || $(".modal-backdrop:not([hidden])") || busyWorkspace()) return;
+  if (state.route === "notes" && state.notes.length > 25) return;
+  if (Date.now() - (state.lastRead[state.route] || 0) > 5000 && !state.loading[state.route]) void loadCurrent(true);
 }
 
 function openRename(record) {
@@ -2192,61 +2525,64 @@ function openRename(record) {
 
 async function handleRename(event) {
   event.preventDefault();
+  if (state.renameBusy) return;
   const id = $("#rename-file-id").value;
   const name = $("#rename-file-name").value.trim();
   if (!name || /[\u0000-\u001f\\/]/.test(name)) {
     showToast("檔案名稱不能為空白，也不能含路徑或控制字元", "error");
     return;
   }
+  if (!hasDriveSession()) return connectThen("rename",()=>{ if (!$("#rename-modal").hidden) $("#rename-form").requestSubmit(); });
+  const button = $("#rename-form button[type=submit]");
+  state.renameBusy = true;
+  button.disabled = true;
   try {
-    if (DEMO_MODE) {
-      const record = state.files.find((item) => item.id === id);
-      if (record) {
-        record.name = name;
-        record.extension = extensionOf(name);
-      }
-    } else {
-      await api(`/api/files/${encodeURIComponent(id)}`, {
-        method: "PATCH",
-        body: JSON.stringify({ name, preserveExtension: false }),
-      });
-      state.filesLoaded = false;
-    }
+    const {file} = await api("/api/files/" + encodeURIComponent(id), {method:"PATCH",body:JSON.stringify({name})});
+    state.files = state.files.map(r=>r.id===id ? file : r);
+    state.renameBusy = false;
     closeModal($("#rename-modal"));
-    await loadFiles(true);
+    renderFiles();
+    void loadFiles(true);
     showToast("檔案名稱已更新");
   } catch (error) {
-    showToast(`重新命名失敗：${error.message}`, "error");
-  }
+    showToast("重新命名失敗：" + error.message, "error");
+  } finally { button.disabled = false; state.renameBusy = false; }
 }
 
-async function deleteSelectedFiles() {
-  if (!state.canManage || state.selectedFiles.size === 0) return;
-  const selectedNames = state.files
-    .filter((item) => state.selectedFiles.has(item.id))
-    .slice(0, 3)
-    .map((item) => item.name)
-    .join("、");
-  const extra = state.selectedFiles.size > 3 ? ` 等 ${state.selectedFiles.size} 個檔案` : "";
-  if (!confirm(`確定要將「${selectedNames}」${extra}移到 Google Drive 垃圾桶嗎？`)) return;
-  const ids = [...state.selectedFiles];
+function deleteSelectedFiles() { return trashSelected("files"); }
+function deleteSelectedPhotos() { return trashSelected("photos"); }
+async function trashSelected(kind) {
+  if (state.trashBusy || state.zipBusy[kind]) return;
+  const photos = kind === "photos";
+  const selected = photos ? state.selectedPhotos : state.selectedFiles;
+  const records = (photos ? visiblePhotos() : getVisibleFiles()).filter(r=>selected.has(r.id));
+  if (!records.length) return;
+  if (!hasDriveSession()) return connectThen("trash",()=>trashSelected(kind));
+  if (!navigator.onLine) return showToast("請先連上網路","error");
+  if (records.length > 200) return showToast("每次最多刪除 200 個，請先縮小篩選範圍","error");
+  const names = records.slice(0,3).map(r=>r.name).join("、");
+  if (!confirm("確定將「" + names + "」共 " + records.length + " 個項目移到 Google Drive 垃圾桶嗎？")) return;
+  state.trashBusy = true;
+  const button = photos ? $("#delete-photos") : $("#delete-files");
+  button.disabled = true;
+  button.setAttribute("aria-busy","true");
   try {
-    if (DEMO_MODE) {
-      state.files = state.files.filter((item) => !state.selectedFiles.has(item.id));
-    } else {
-      const result = await api("/api/files/batch-trash", {
-        method: "POST",
-        body: JSON.stringify({ ids }),
-      });
-      const failed = (result.results || []).filter((item) => !item.success);
-      if (failed.length) showToast(`${failed.length} 個檔案刪除失敗，其餘已完成`, "error");
-      state.filesLoaded = false;
-    }
-    state.selectedFiles.clear();
-    await loadFiles(true);
-    showToast(`${ids.length} 個檔案已移到垃圾桶`);
+    const allowed = records.filter(r=>r.permissions.canDelete).map(r=>r.id);
+    const {results} = await api("/api/files/batch-trash",{method:"POST", body:JSON.stringify({ids:allowed})});
+    const success = new Set(results.filter(r=>r.success).map(r=>r.id));
+    const failures = records.length - success.size;
+    state[kind] = state[kind].filter(r=>!success.has(r.id));
+    success.forEach(id=>selected.delete(id));
+    if (!photos && !selected.size) clearFileSelection();
+    renderViews[kind]();
+    if (success.size) void loadCollection(kind,true);
+    showToast("已移到垃圾桶 " + success.size + " 個" + (failures ? "，" + failures + " 個未刪除，請確認權限或連線" : ""),failures ? "error" : "success");
   } catch (error) {
-    showToast(`批次刪除失敗：${error.message}`, "error");
+    showToast("無法刪除：" + error.message,"error");
+  } finally {
+    state.trashBusy = false;
+    button.removeAttribute("aria-busy");
+    if (photos) renderPhotos(); else syncSelection();
   }
 }
 
@@ -2269,19 +2605,23 @@ function renderPhotos() {
   const photos = visiblePhotos();
   const fragment = document.createDocumentFragment();
 
-  photos.forEach((photo) => {
+  photos.slice(0,state.photoLimit).forEach((photo) => {
     const card = make("article", `photo-card${state.selectedPhotos.has(photo.id) ? " is-selected" : ""}`);
 
     const preview = make("button", "photo-open");
     preview.type = "button";
     preview.setAttribute("aria-label", `開啟 ${photo.name}`);
     const image = make("img");
-    image.src = photo.thumbnailUrl || "./icon-512.png";
+    image.hidden = !photo.thumbnailUrl;
+    const placeholder = fileMark(photo.name,photo.mimeType);
+    placeholder.hidden = !image.hidden;
+    if (!image.hidden) image.src = photo.thumbnailUrl;
+    preview.append(placeholder);
     image.alt = photo.name;
     image.loading = "lazy";
     image.decoding = "async";
     image.addEventListener("error", () => {
-      if (!image.src.endsWith("icon-512.png")) image.src = "./icon-512.png";
+      image.hidden = true; placeholder.hidden = false;
     });
     preview.append(image);
     preview.addEventListener("click", () => openPhotoViewer(photo));
@@ -2296,7 +2636,11 @@ function renderPhotos() {
     checkbox.addEventListener("change", () => {
       if (checkbox.checked) state.selectedPhotos.add(photo.id);
       else state.selectedPhotos.delete(photo.id);
-      renderPhotos();
+      card.classList.toggle("is-selected",checkbox.checked);
+      $("#photo-batch").hidden = !state.selectedPhotos.size;
+  $("#selected-photo-count").textContent = String(state.selectedPhotos.size);
+      $("#delete-photos").disabled = !state.selectedPhotos.size || !navigator.onLine || state.trashBusy;
+      updateZipControls("photos");
     });
     selectLabel.append(checkbox, make("span", "", "選取"));
 
@@ -2319,10 +2663,10 @@ function renderPhotos() {
     const download = make(
       "button",
       "secondary-button compact photo-download-action",
-      state.downloadingIds.has(photo.id) ? "下載中" : "下載",
+      "下載",
     );
     download.type = "button";
-    download.disabled = state.downloadingIds.has(photo.id) || !navigator.onLine;
+    download.disabled = false;
     download.setAttribute("aria-label", `下載 ${photo.name}`);
     download.addEventListener("click", () => downloadDriveItem(photo, download));
 
@@ -2347,42 +2691,14 @@ function renderPhotos() {
   });
 
   grid.replaceChildren(fragment);
+  $("#more-photos").hidden = state.photoLimit >= photos.length;
   $("#photo-count").textContent = String(photos.length);
   $("#photo-empty").hidden = photos.length > 0;
   grid.hidden = photos.length === 0;
+  $("#photo-batch").hidden = !state.selectedPhotos.size;
   $("#selected-photo-count").textContent = String(state.selectedPhotos.size);
   $("#delete-photos").disabled = state.selectedPhotos.size === 0 || !state.canManage || !navigator.onLine;
   updateZipControls("photos");
-}
-
-async function loadPhotos(force = false) {
-  if (!hasDriveSession() || !currentFolderId()) {
-    state.photos = [];
-    state.photosLoaded = false;
-    state.selectedPhotos.clear();
-    renderPhotos();
-    setSyncStatus(hasDriveSession() ? "請設定 Drive 資料夾" : "請登入 Google", hasDriveSession() ? "checking" : "offline");
-    return;
-  }
-  if (state.photosLoaded && !force) {
-    renderPhotos();
-    return;
-  }
-  setSyncStatus("同步相片中");
-  try {
-    const result = await apiAll("/api/files?kind=photo&orderBy=createdTime&direction=desc&pageSize=100", "files");
-    state.photos = result.items.map((item) => normalizeRecord(item, "photo"));
-    state.canManage = Boolean(result.canManage ?? state.canManage);
-    state.photosLoaded = true;
-    state.selectedPhotos.clear();
-    renderPhotos();
-    renderAccount();
-    setSyncStatus("Drive 已同步", "online");
-  } catch (error) {
-    setSyncStatus("Drive 連線失敗", "offline");
-    showToast(`無法載入相片：${error.message}`, "error");
-    renderPhotos();
-  }
 }
 
 function cachePhotoPng(photoId, blob) {
@@ -2425,7 +2741,11 @@ function openPhotoViewer(photo) {
   updateViewerCopyButton(photo, state.viewerPhotoPngBlob ? "ready" : "loading");
   openModal("photo-viewer", $("#copy-photo"));
 
-  if (state.viewerPhotoPngBlob) return;
+  if (state.viewerPhotoPngBlob) {
+    state.photoObjectUrl = URL.createObjectURL(state.viewerPhotoPngBlob);
+    image.src = state.photoObjectUrl;
+    return;
+  }
   void fetchDriveBlob(photo.id)
     .then(async (blob) => {
       if (state.viewerPhoto?.id !== photo.id) return;
@@ -2575,33 +2895,8 @@ function handleViewerDownloadClick(event) {
   if (state.viewerPhoto) void downloadDriveItem(state.viewerPhoto, event.currentTarget);
 }
 
-async function deleteSelectedPhotos() {
-  if (!state.canManage || state.selectedPhotos.size === 0) return;
-  const count = state.selectedPhotos.size;
-  if (!confirm(`確定要將已選的 ${count} 張圖片移到 Google Drive 垃圾桶嗎？`)) return;
-  const ids = [...state.selectedPhotos];
-  try {
-    if (DEMO_MODE) {
-      state.photos = state.photos.filter((item) => !state.selectedPhotos.has(item.id));
-    } else {
-      const result = await api("/api/files/batch-trash", {
-        method: "POST",
-        body: JSON.stringify({ ids }),
-      });
-      const failed = (result.results || []).filter((item) => !item.success);
-      if (failed.length) showToast(`${failed.length} 張圖片刪除失敗，其餘已完成`, "error");
-      state.photosLoaded = false;
-    }
-    state.selectedPhotos.clear();
-    await loadPhotos(true);
-    showToast(`${count} 張圖片已移到垃圾桶`);
-  } catch (error) {
-    showToast(`批次刪除失敗：${error.message}`, "error");
-  }
-}
-
 function handlePaste(event) {
-  if (state.route !== "photos" || isFormTarget(event.target) || !event.clipboardData) return;
+  if ($(".modal-backdrop:not([hidden])") || state.route !== "photos" || isFormTarget(event.target) || !event.clipboardData) return;
   const files = [...event.clipboardData.items]
     .filter((item) => item.kind === "file" && item.type.startsWith("image/"))
     .map((item) => item.getAsFile())
@@ -2659,7 +2954,8 @@ function renderNotes() {
     actionTd.dataset.label = "操作";
     const actions = make("div", "note-row-actions");
 
-    const edit = make("button", "row-action", "✎");
+    const edit = make("button", "row-action");
+    edit.append(glyph("pencil"));
     edit.type = "button";
     edit.disabled = !note.permissions.canEdit || state.deletingNoteIds.has(note.id);
     edit.title = edit.disabled && !state.deletingNoteIds.has(note.id)
@@ -2669,7 +2965,8 @@ function renderNotes() {
     edit.addEventListener("click", () => openNoteModal(note, false));
 
     const deleting = state.deletingNoteIds.has(note.id);
-    const remove = make("button", "row-action note-delete-action", deleting ? "…" : "刪");
+    const remove = make("button", "row-action note-delete-action", deleting ? "…" : "");
+    if (!deleting) remove.append(glyph("trash"));
     remove.type = "button";
     remove.disabled = !note.permissions.canDelete || deleting || !navigator.onLine;
     remove.title = !note.permissions.canDelete
@@ -2708,8 +3005,8 @@ function renderNotes() {
       link.type = "button";
       link.title = `下載 ${attachment.name} · ${formatBytes(attachment.sizeBytes)}`;
       link.setAttribute("aria-label", link.title);
-      link.disabled = state.downloadingIds.has(attachment.id) || !navigator.onLine || deleting;
-      link.append(make("span", "", state.downloadingIds.has(attachment.id) ? `↓ 下載中：${attachment.name}` : `↓ ${attachment.name}`));
+      link.disabled = deleting;
+      link.append(glyph("download"),nameParts(attachment.name));
       link.addEventListener("click", () => downloadDriveItem(attachment, link));
       links.append(link);
     });
@@ -2718,6 +3015,7 @@ function renderNotes() {
     fragment.append(row);
   });
   body.replaceChildren(fragment);
+  $("#more-notes").hidden = !state.nextNotes;
   $("#note-count").textContent = String(notes.length);
   const weekAgo = Date.now() - 7 * 86400000;
   $("#note-week-count").textContent = String(notes.filter((note) => new Date(note.createdTime).getTime() >= weekAgo).length);
@@ -2727,7 +3025,7 @@ function renderNotes() {
 }
 
 async function handleDeleteNote(note, trigger = null) {
-  if (!note?.id || state.deletingNoteIds.has(note.id)) return;
+  if (state.noteBusy || !note?.id || state.deletingNoteIds.has(note.id)) return;
   if (!note.permissions?.canDelete) {
     showToast("目前帳戶沒有刪除此備註的權限", "error");
     return;
@@ -2784,40 +3082,11 @@ async function handleDeleteNote(note, trigger = null) {
   }
 }
 
-async function loadNotes(force = false) {
-  if (!hasDriveSession() || !currentFolderId()) {
-    state.notes = [];
-    state.notesLoaded = false;
-    renderNotes();
-    setSyncStatus(hasDriveSession() ? "請設定 Drive 資料夾" : "請登入 Google", hasDriveSession() ? "checking" : "offline");
-    return;
-  }
-  if (state.notesLoaded && !force) {
-    renderNotes();
-    return;
-  }
-  setSyncStatus("同步備註中");
-  try {
-    const result = await apiAll("/api/notes?pageSize=25", "notes", 500);
-    state.notes = result.items.map(normalizeNote);
-    state.canManage = Boolean(result.canManage ?? state.canManage);
-    state.notesLoaded = true;
-    renderNotes();
-    renderAccount();
-    setSyncStatus("Drive 已同步", "online");
-  } catch (error) {
-    setSyncStatus("Drive 連線失敗", "offline");
-    showToast(`無法載入備註：${error.message}`, "error");
-    renderNotes();
-  }
-}
-
 function openNoteModal(note = null, readOnly = false) {
-  if (!note && (!hasDriveSession() || !currentFolderId())) {
-    location.hash = "#settings";
-    showToast(hasDriveSession() ? "請先設定 Google Drive 資料夾" : "請先登入 Google", "error");
-    return;
-  }
+  if (!note && (!hasDriveSession() || !currentFolderId())) return connectThen("note",()=>openNoteModal());
+  state.noteDraftId = uid();
+  state.noteModified = note?.modifiedTime || "";
+  state.noteRequests = new WeakMap();
   state.noteAttachments = [];
   state.noteExistingAttachments = note ? [...note.attachments] : [];
   $("#note-id").value = note?.id || "";
@@ -2846,9 +3115,8 @@ function renderNoteAttachments() {
   state.noteExistingAttachments.forEach((attachment) => {
     const item = make("div", "attachment-item");
     const info = make("span", "", `⌁ ${attachment.name} · ${formatBytes(attachment.sizeBytes)}`);
-    const download = make("button", "row-action row-action-text", state.downloadingIds.has(attachment.id) ? "下載中" : "下載");
+    const download = make("button", "row-action row-action-text", "下載");
     download.type = "button";
-    download.disabled = state.downloadingIds.has(attachment.id) || !navigator.onLine;
     download.setAttribute("aria-label", `下載附件 ${attachment.name}`);
     download.addEventListener("click", () => downloadDriveItem(attachment, download));
     item.append(info, download);
@@ -2904,9 +3172,9 @@ function addNoteAttachments(fileList) {
 async function handleNoteSubmit(event) {
   event.preventDefault();
   if (!hasDriveSession() || !currentFolderId()) {
-    showToast(hasDriveSession() ? "請先設定 Google Drive 資料夾" : "請先登入 Google", "error");
-    return;
+    return connectThen("saveNote",()=>{ if (!$("#note-modal").hidden) $("#note-form").requestSubmit(); });
   }
+  if (state.noteBusy || state.noteReadOnly || state.deletingNoteIds.has($("#note-id").value)) return;
   const id = $("#note-id").value;
   const title = $("#note-title-input").value.trim();
   const content = $("#note-content-input").value.trim();
@@ -2915,59 +3183,34 @@ async function handleNoteSubmit(event) {
     return;
   }
   const submit = $("#note-form button[type='submit']");
+  state.noteBusy = true;
   submit.disabled = true;
+  $("#note-form .modal-body").inert = true;
   const formProgress = $("#note-form-progress");
   const progressBar = $(".progress-track span", formProgress);
   try {
-    const draftId = uid();
+    const draftId = state.noteDraftId;
     const attachmentIds = state.noteExistingAttachments.map((item) => item.id);
     if (state.noteAttachments.length) {
       formProgress.hidden = false;
       const total = state.noteAttachments.reduce((sum, file) => sum + file.size, 0);
       let completed = 0;
       for (const file of state.noteAttachments) {
-        const uploaded = await performUpload(file, "noteAttachment", (loaded) => {
+        const job = state.noteRequests.get(file) || {};
+        state.noteRequests.set(file,job);
+        const uploaded = job.result || await performUpload(file, "noteAttachment", (loaded) => {
           progressBar.style.width = `${Math.min(100, ((completed + loaded) / total) * 100)}%`;
-        }, draftId);
+        }, draftId, job);
+        job.result = uploaded;
         attachmentIds.push(uploaded.id || uploaded.fileId);
         completed += file.size;
       }
     }
 
-    if (DEMO_MODE) {
-      const addedAttachments = state.noteAttachments.map((file) => ({
-        id: uid(),
-        name: file.name,
-        sizeBytes: file.size,
-        contentUrl: "#",
-      }));
-      if (id) {
-        const note = state.notes.find((item) => item.id === id);
-        if (note) {
-          note.title = title;
-          note.content = content;
-          note.modifiedTime = new Date().toISOString();
-          note.attachments = [...state.noteExistingAttachments, ...addedAttachments];
-        }
-      } else {
-        state.notes.unshift(
-          normalizeNote({
-            id: uid(),
-            title,
-            content,
-            createdTime: new Date().toISOString(),
-            uploader: state.user
-              ? { type: "google", displayName: state.user.name }
-              : { type: "anonymous", displayName: "訪客", ipLabel: "展示 IP" },
-            attachments: addedAttachments,
-            permissions: { canEdit: true, canDelete: true },
-          }),
-        );
-      }
-    } else if (id) {
+    if (id) {
       await api(`/api/notes/${encodeURIComponent(id)}`, {
         method: "PATCH",
-        body: JSON.stringify({ title, content, attachmentIds }),
+        body: JSON.stringify({ title, content, attachmentIds, baseModified:state.noteModified }),
       });
       state.notesLoaded = false;
     } else {
@@ -2977,140 +3220,173 @@ async function handleNoteSubmit(event) {
       });
       state.notesLoaded = false;
     }
+    state.noteBusy = false;
     closeModal($("#note-modal"));
-    await loadNotes(true);
+    void loadNotes(true);
     showToast(id ? "備註已更新" : "備註已新增");
   } catch (error) {
     showToast(`備註儲存失敗：${error.message}`, "error");
   } finally {
+    state.noteBusy = false;
+    $("#note-form .modal-body").inert = false;
     submit.disabled = false;
     formProgress.hidden = true;
     progressBar.style.width = "0%";
   }
 }
 
-function openUpload(kind = "file", initialFiles = []) {
+function unresolvedItems() {
+  return state.upload.queue.filter(item => item.status !== "done");
+}
+function clearQueue() {
   if (state.upload.active) return;
-  if (!hasDriveSession() || !currentFolderId()) {
-    location.hash = "#settings";
-    showToast(hasDriveSession() ? "請先設定 Google Drive 資料夾" : "請先登入 Google", "error");
-    return;
-  }
-  state.upload.kind = kind;
+  for (const item of state.upload.queue) if (item.session) uploadSessions.delete(item.session.uploadId);
   state.upload.queue = [];
+  state.upload.notice = "";
   state.upload.transferredBytes = 0;
   state.upload.speedSamples = [];
-  state.upload.opener = document.activeElement;
-  const photoMode = kind === "photo";
-  $("#upload-modal-title").textContent = photoMode ? "上傳圖片" : "上傳檔案";
-  $("#upload-modal-kicker").textContent = photoMode ? "PHOTO UPLOAD" : "MULTI UPLOAD";
-  $("#upload-input").accept = photoMode ? "image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/avif" : "";
-  $("#upload-picker-help").textContent = photoMode
-    ? "可多選 JPG、PNG、WebP、GIF、HEIC 或 AVIF · 單檔 500 MB"
-    : "可一次選擇多個檔案 · 單檔 500 MB";
-  $("#progress-section").hidden = true;
-  $("#start-upload").textContent = "開始上傳";
-  $("#upload-modal-note").textContent = "檔案只會送到已設定的 Google Drive 資料夾。";
   renderUploadQueue();
-  openModal("upload-modal", $("#upload-input"));
+}
+
+function openUpload(kind = "file", initialFiles = [], promptPicker = false) {
+  const u = state.upload;
+  if (!hasDriveSession() || !currentFolderId()) return connectThen("upload", () => openUpload(kind,initialFiles));
+  if (!u.active && !unresolvedItems().length) clearQueue();
+  if (u.queue.length && (u.kind !== kind || u.active)) {
+    if (initialFiles.length || u.kind !== kind) showToast("請先完成目前的上傳佇列", "error");
+    showQueue();
+    return;
+  }
+  u.kind = kind;
   if (initialFiles.length) addFilesToQueue(initialFiles);
+  showQueue();
+  if (promptPicker && !u.queue.length) $("#upload-input").click();
+}
+
+function showQueue() {
+  const photo = state.upload.kind === "photo";
+  $("#upload-modal-title").textContent = photo ? "上傳相片" : "上傳檔案";
+  $("#upload-destination").textContent = directSettings().folderName || "Google Drive";
+  $("#upload-input").accept = photo ? [...PHOTO_MIME_TYPES].join(",") : "";
+  $("#upload-picker-help").textContent = "可多選或拖放 · 最多 20 個 · 單檔 " + formatBytes(CONFIG.MAX_FILE_BYTES);
+  renderUploadQueue();
+  if ($("#upload-modal").hidden) {
+    state.upload.opener = document.activeElement;
+    openModal("upload-modal",$("#upload-modal .modal-close"));
+  }
+  syncUploadChip();
 }
 
 function addFilesToQueue(fileList) {
-  const incoming = [...fileList];
-  let rejected = 0;
-  for (const file of incoming) {
-    if (state.upload.queue.length >= 20) {
-      rejected += 1;
-      continue;
-    }
-    const duplicate = state.upload.queue.some(
-      (item) => item.file.name === file.name && item.file.size === file.size && item.file.lastModified === file.lastModified,
-    );
-    if (duplicate) continue;
+  const u = state.upload;
+  if (u.active) return;
+  const issues = [];
+  for (const file of [...fileList]) {
+    const duplicate = u.queue.some(({file:prev}) => prev.name === file.name && prev.size === file.size && prev.lastModified === file.lastModified);
     let error = "";
-    if (file.size === 0) error = "空檔案無法上傳";
-    else if (file.size > CONFIG.MAX_FILE_BYTES) error = `超過 500 MB（${formatBytes(file.size)}）`;
-    else if (state.upload.kind === "photo" && !PHOTO_MIME_TYPES.has(file.type.toLowerCase())) error = "不是支援的圖片格式";
-    state.upload.queue.push({ id: uid(), file, status: error ? "invalid" : "queued", error, uploadedBytes: 0 });
+    if (duplicate) error = "重複檔案";
+    else if (file.size === 0) error = "檔案是空的";
+    else if (file.size > CONFIG.MAX_FILE_BYTES) error = "超過 " + formatBytes(CONFIG.MAX_FILE_BYTES);
+    else if (u.kind === "photo" && !PHOTO_MIME_TYPES.has(file.type.toLowerCase())) error = "不支援的圖片格式";
+    else if (u.queue.length >= 20) error = "每批最多 20 個";
+    if (error) issues.push(file.name + "（" + error + "）");
+    else u.queue.push({ file, id:uid(), status:"queued", error:"", uploadedBytes:0 });
   }
-  if (rejected) showToast(`每次最多 20 個檔案，${rejected} 個未加入`, "error");
+  u.notice = issues.length ? "未加入：" + issues.slice(0,3).join("、") + (issues.length > 3 ? " 等 " + issues.length + " 個" : "") : "";
   $("#upload-input").value = "";
   renderUploadQueue();
 }
 
+function syncUploadChip() {
+  const u = state.upload;
+  const chip = $("#resume-upload");
+  chip.hidden = !$("#upload-modal").hidden || !unresolvedItems().length;
+  const complete = u.queue.length - unresolvedItems().length;
+  const label = u.active ? "上傳中" : u.queue.some(item=>item.error) ? "上傳待重試" : "待上傳";
+  $("#resume-label").textContent = label + "  " + complete + " / " + u.queue.length + (u.active ? " · " + Math.floor($("#aggregate-progress").value) + "%" : "");
+}
+
 function renderUploadQueue() {
-  const body = $("#upload-queue-body");
-  const fragment = document.createDocumentFragment();
-  state.upload.queue.forEach((item, index) => {
-    const row = make("tr");
-    const name = make("td");
-    const stack = make("span", "cell-stack");
-    stack.append(make("strong", "", item.file.name));
-    if (item.error) stack.append(make("small", "queue-error", item.error));
-    else if (item.status === "success") stack.append(make("small", "", "上傳完成"));
-    else if (item.status === "error") stack.append(make("small", "queue-error", item.error || "上傳失敗"));
-    name.append(stack);
-    const size = make("td", "", formatBytes(item.file.size));
-    const extension = make("td", "", extensionOf(item.file.name) === "—" ? "—" : `.${extensionOf(item.file.name)}`);
-    const action = make("td");
-    const remove = make("button", "row-action", "×");
-    remove.type = "button";
-    remove.disabled = state.upload.active;
-    remove.setAttribute("aria-label", `移除 ${item.file.name}`);
-    remove.addEventListener("click", () => {
-      state.upload.queue.splice(index, 1);
-      renderUploadQueue();
-    });
-    action.append(remove);
-    row.append(name, size, extension, action);
-    fragment.append(row);
-  });
-  body.replaceChildren(fragment);
-  $("#queue-count").textContent = String(state.upload.queue.length);
-  $("#queue-placeholder").hidden = state.upload.queue.length > 0;
-  $(".compact-table", $("#upload-modal")).hidden = state.upload.queue.length === 0;
-  const retryable = state.upload.queue.some((item) => ["queued", "error"].includes(item.status));
-  const invalid = state.upload.queue.some((item) => item.status === "invalid");
-  $("#start-upload").disabled = state.upload.active || !retryable || invalid || !navigator.onLine;
-  $("#start-upload").textContent = state.upload.queue.some((item) => item.status === "error") ? "重試失敗項目" : "開始上傳";
-  $("#clear-queue").disabled = state.upload.active || state.upload.queue.length === 0;
-}
-
-function renderUploadProgress() {
-  const host = $("#progress-list");
-  const fragment = document.createDocumentFragment();
-  state.upload.queue.forEach((item) => {
-    const row = make("div", `progress-item${item.status === "success" ? " is-success" : item.status === "error" ? " is-error" : ""}`);
-    row.append(make("span", "", item.file.name));
-    let status = "等待中";
-    if (item.status === "uploading") status = `${Math.min(100, Math.round((item.uploadedBytes / item.file.size) * 100))}%`;
-    if (item.status === "processing") status = "正在寫入 Drive";
-    if (item.status === "success") status = "完成 ✓";
-    if (item.status === "error") status = item.error || "失敗";
-    if (item.status === "invalid") status = "無法上傳";
-    row.append(make("span", "", status));
-    fragment.append(row);
-  });
-  host.replaceChildren(fragment);
-}
-
-function updateAggregateProgress(transferred, total) {
-  const safeTotal = Math.max(1, total);
-  const percent = Math.min(100, Math.round((transferred / safeTotal) * 100));
-  $("#progress-percent").textContent = `${percent}%`;
-  $("#overall-progress").style.width = `${percent}%`;
-  if (state.upload.active) setSyncStatus(`上傳中 ${percent}%`, "online");
-  const time = performance.now();
-  state.upload.speedSamples.push({ time, bytes: transferred });
-  state.upload.speedSamples = state.upload.speedSamples.filter((sample) => time - sample.time <= 3200);
-  let speed = 0;
-  if (state.upload.speedSamples.length > 1) {
-    const first = state.upload.speedSamples[0];
-    const seconds = (time - first.time) / 1000;
-    if (seconds > 0) speed = (transferred - first.bytes) / seconds / 1024 / 1024;
+  const u = state.upload;
+  const remaining = unresolvedItems().length;
+  const done = u.queue.length > 0 && !remaining;
+  const retry = u.queue.some(item=>item.status === "error");
+  const frag = document.createDocumentFragment();
+  for (const item of u.queue) {
+    const row = make("li","upload-item");
+    const copy = make("div","queue-copy");
+    const status = make("small");
+    const bar = make("progress");
+    bar.max = 100;
+    bar.setAttribute("aria-label",item.file.name);
+    copy.append(nameParts(item.file.name),status,bar);
+    item.ui = {row,status,bar};
+    row.append(fileMark(item.file.name,item.file.type),copy);
+    if (item.status === "done") row.append(glyph("check"));
+    else if (!u.active) {
+      const remove = make("button","icon-button");
+      remove.type = "button";
+      remove.setAttribute("aria-label","移除 " + item.file.name);
+      remove.append(glyph("close"));
+      remove.addEventListener("click",()=>{
+        if (u.active) return;
+        if (item.session) uploadSessions.delete(item.session.uploadId);
+        u.queue = u.queue.filter(it=>it !== item);
+        renderUploadQueue();
+      });
+      row.append(remove);
+    }
+    frag.append(row);
+    paintItem(item);
   }
-  $("#upload-speed").textContent = Number.isFinite(speed) && speed > 0 ? `${speed.toFixed(1)} MB/s` : "— MB/s";
+  $("#upload-queue-body").replaceChildren(frag);
+  $("#queue-notice").hidden = !u.notice;
+  $("#queue-notice").textContent = u.notice || "";
+  $("#queue-count").textContent = u.queue.length + " 個項目 · " + formatBytes(u.queue.reduce((n,it)=>n+it.file.size,0));
+  $("#queue-count").parentElement.hidden = !u.queue.length;
+  $("#upload-picker").hidden = u.active || u.queue.length >= 20;
+  $("#upload-input").disabled = u.active;
+  $("#pick-title").textContent = u.queue.length ? "繼續加入" : u.kind === "photo" ? "選擇相片" : "選擇檔案";
+  $("#clear-queue").hidden = u.active;
+  $("#fold-upload").textContent = u.active ? "收合" : remaining ? "稍後處理" : "關閉";
+  $("#fold-upload").hidden = done;
+  $("#total-progress-box").hidden = !u.active && !done && !retry;
+  const start = $("#start-upload");
+  start.disabled = !done && (u.active || !remaining || !navigator.onLine);
+  start.textContent = done ? "完成" : u.active ? "上傳中…" : !navigator.onLine ? "等待網路" :
+    !hasDriveSession() ? "登入並繼續" : retry ? "重試未完成項目" : remaining ? "開始上傳（" + remaining + "）" : "開始上傳";
+  paintTotal();
+}
+function paintItem(item) {
+  if (!item.ui) return;
+  const {row,bar,status} = item.ui;
+  const percent = Math.min(100,Math.floor(item.uploadedBytes * 100 / item.file.size));
+  row.dataset.status = item.status;
+  bar.hidden = item.status !== "sending";
+  bar.value = percent;
+  const labels = { queued:"等待上傳", sending: percent === 100 ? "正在確認…" : percent + "%", done:"已上傳", error:item.error };
+  status.textContent = formatBytes(item.file.size) + " · " + labels[item.status];
+}
+function paintTotal() {
+  const u = state.upload;
+  const sent = u.queue.reduce((n,it)=>n+it.uploadedBytes,0);
+  const total = u.queue.reduce((n,it)=>n+it.file.size,0);
+  const complete = u.queue.length - unresolvedItems().length;
+  $("#aggregate-text").textContent = "已完成 " + complete + " / " + u.queue.length + " · " + formatBytes(sent);
+  $("#aggregate-progress").value = total ? Math.min(complete === u.queue.length ? 100 : 99,sent * 100 / total) : 0;
+  $("#upload-speed").textContent = u.active ? formatBytes(u.transferredBytes / Math.max(1,(performance.now()-u.started)/1000)) + "/s" : "";
+  syncUploadChip();
+}
+let progressFrame = 0;
+function paintProgress(item,loaded) {
+  state.upload.transferredBytes += Math.max(0,loaded-item.uploadedBytes);
+  item.uploadedBytes = loaded;
+  if (progressFrame) return;
+  progressFrame = requestAnimationFrame(()=>{
+    progressFrame = 0;
+    for (const current of state.upload.queue) if (current.status === "sending") paintItem(current);
+    paintTotal();
+  });
 }
 
 function xhrPutChunk(uploadUrl, blob, start, total, onProgress) {
@@ -3131,7 +3407,7 @@ function xhrPutChunk(uploadUrl, blob, start, total, onProgress) {
       if (xhr.status === 308) {
         const range = xhr.getResponseHeader("Range");
         const end = range?.match(/bytes=0-(\d+)/)?.[1];
-        resolve({ done: false, nextOffset: end ? Number(end) + 1 : start + blob.size });
+        resolve({ done: false, nextOffset: end ? Number(end) + 1 : null });
       } else if (xhr.status === 200 || xhr.status === 201) {
         resolve({ done: true, file: xhr.response || null });
       } else {
@@ -3157,7 +3433,7 @@ function queryUploadOffset(uploadUrl, total) {
       if (xhr.status === 308) {
         const range = xhr.getResponseHeader("Range");
         const end = range?.match(/bytes=0-(\d+)/)?.[1];
-        resolve(end ? Number(end) + 1 : null);
+        resolve(end ? Number(end) + 1 : 0);
       } else if (xhr.status === 200 || xhr.status === 201) resolve(total);
       else reject(Object.assign(new Error(`無法查詢續傳位置 (${xhr.status})`), { status: xhr.status }));
     };
@@ -3168,171 +3444,115 @@ function queryUploadOffset(uploadUrl, total) {
 }
 
 async function uploadFileInChunks(file, session, onProgress) {
-  let offset = 0;
-  let finalFile = null;
+  let offset = 0, stalls = 0, high = 0, probe = Boolean(session.started);
   const chunkSize = Number(session.chunkSizeBytes) || CONFIG.UPLOAD_CHUNK_BYTES;
-  while (offset < file.size) {
-    const chunkStart = offset;
-    const end = Math.min(file.size, offset + chunkSize);
-    const chunk = file.slice(offset, end, file.type || "application/octet-stream");
-    let attempt = 0;
-    while (true) {
-      try {
-        const result = await xhrPutChunk(session.uploadUrl, chunk, offset, file.size, onProgress);
-        if (result.done) finalFile = result.file;
-        offset = result.done ? file.size : result.nextOffset;
-        break;
-      } catch (error) {
-        attempt += 1;
-        if (!error.retryable || attempt > 3) throw error;
-        await wait(Math.min(8000, 700 * 2 ** attempt + Math.random() * 350));
-        try {
-          const remoteOffset = await queryUploadOffset(session.uploadUrl, file.size);
-          if (remoteOffset >= file.size) return finalFile;
-          if (Number.isInteger(remoteOffset)) {
-            offset = remoteOffset;
-            break;
-          }
-          offset = chunkStart;
-        } catch (queryError) {
-          if (queryError.status === 404) throw new Error("續傳工作已過期，請重新上傳");
-        }
+  session.started = true;
+  while (true) {
+    if (!hasDriveSession()) throw makeApiError("請重新登入後繼續",401);
+    if (!navigator.onLine) throw new Error("網路已中斷，連線後可重試");
+    try {
+      let next;
+      if (probe) {
+        next = await queryUploadOffset(session.uploadUrl,file.size);
+        if (next === file.size) return;
+        probe = false;
+      } else {
+        const chunk = file.slice(offset,Math.min(file.size,offset+chunkSize),file.type || "application/octet-stream");
+        const result = await xhrPutChunk(session.uploadUrl,chunk,offset,file.size,onProgress);
+        if (result.done) return;
+        next = result.nextOffset;
+        if (next === null || next === file.size) { probe = true; continue; }
       }
+      if (!Number.isSafeInteger(next) || next < 0 || next >= file.size) throw new Error("無法確認續傳位置");
+      offset = next;
+      onProgress(offset);
+      if (offset > high) { high = offset; stalls = 0; continue; }
+      if (++stalls > 3) throw new Error("上傳沒有進展，請稍後重試");
+    } catch (error) {
+      if (error.status === 401) expireDriveAuthorization();
+      if (!(error.retryable || error.status >= 500 || error.status === 429) || ++stalls > 3) throw error;
+      probe = true;
     }
+    await wait(500 * 2 ** (stalls - 1) + Math.random()*200);
   }
-  return finalFile;
 }
 
-async function performUpload(file, kind, onProgress = () => {}, noteId = "") {
-  if (DEMO_MODE) {
-    for (let step = 1; step <= 12; step += 1) {
-      await wait(55 + Math.random() * 40);
-      onProgress(Math.round((file.size * step) / 12));
-    }
-    return { id: uid(), fileId: uid(), name: file.name, sizeBytes: file.size, mimeType: file.type };
+async function performUpload(file, kind, onProgress = () => {}, noteId = "", item = {}) {
+  if (!item.session) {
+    item.session = await createResumableSession({name:file.name,sizeBytes:file.size,mimeType:file.type,kind,noteId});
   }
-  const sessionResult = await api("/api/uploads/session", {
-    method: "POST",
-    body: JSON.stringify({
-      clientKey: uid(),
-      name: file.name,
-      sizeBytes: file.size,
-      mimeType: file.type || "application/octet-stream",
-      kind,
-      noteId: noteId || undefined,
-    }),
-  });
-  const session = sessionResult.session || sessionResult.sessions?.[0] || sessionResult;
-  if (!session.uploadUrl || !session.uploadId || !session.fileId) throw new Error("API 未回傳完整的可續傳工作");
-  const driveFile = await uploadFileInChunks(file, session, onProgress);
-  const finalized = await api(`/api/uploads/${encodeURIComponent(session.uploadId)}/finalize`, {
-    method: "POST",
-    body: JSON.stringify({
-      fileId: driveFile?.id || session.fileId,
-      finalizeToken: session.finalizeToken,
-    }),
-  });
-  return finalized.file || finalized;
+  const session = item.session;
+  try {
+    if (!session.uploaded) {
+      await uploadFileInChunks(file,session,onProgress);
+      session.uploaded = true;
+      onProgress(file.size);
+    }
+    const result = await finalizeResumableSession(session.uploadId);
+    item.session = null;
+    return result;
+  } catch (error) {
+    if ([404,410].includes(error.status) && !session.uploaded) {
+      uploadSessions.delete(session.uploadId);
+      item.session = null;
+      throw new Error("續傳已過期，重試將重新上傳");
+    }
+    throw error;
+  }
 }
 
 async function startUpload() {
-  const candidates = state.upload.queue.filter((item) => ["queued", "error"].includes(item.status));
-  if (!candidates.length || state.upload.active) return;
-  if (!navigator.onLine) {
-    showToast("目前離線，恢復網路後再開始上傳", "error");
-    return;
-  }
-  state.upload.active = true;
-  state.upload.transferredBytes = 0;
-  state.upload.speedSamples = [];
-  const total = candidates.reduce((sum, item) => sum + item.file.size, 0);
-  let completedBefore = 0;
-  $("#progress-section").hidden = false;
-  $("#progress-label").textContent = "正在上傳，手機請保持程式在前景";
-  updateAggregateProgress(0, total);
-  renderUploadQueue();
-  renderUploadProgress();
+  const u = state.upload;
+  if (u.active || !navigator.onLine) return;
+  const todo = unresolvedItems();
+  if (!todo.length) { closeModal("upload-modal"); clearQueue(); return; }
+  if (!hasDriveSession()) return connectThen("upload",()=>{ if (unresolvedItems().length) void startUpload(); });
+  if (!currentFolderId()) return connectionSettings();
+  u.active = true;
+  u.transferredBytes = 0;
+  u.started = performance.now();
+  u.notice = "";
   window.addEventListener("beforeunload", preventUploadExit);
-
-  for (const item of candidates) {
-    item.status = "uploading";
-    item.error = "";
-    item.uploadedBytes = 0;
-    renderUploadProgress();
-    try {
-      const uploaded = await performUpload(item.file, state.upload.kind, (loaded) => {
-        item.uploadedBytes = loaded;
-        state.upload.transferredBytes = completedBefore + loaded;
-        updateAggregateProgress(state.upload.transferredBytes, total);
-        renderUploadProgress();
-      });
-      item.status = "processing";
-      renderUploadProgress();
-      if (DEMO_MODE) {
-        const objectUrl = URL.createObjectURL(item.file);
-        const record = normalizeRecord({
-          ...uploaded,
-          id: uploaded.id,
-          name: item.file.name,
-          sizeBytes: item.file.size,
-          mimeType: item.file.type,
-          kind: state.upload.kind,
-          createdTime: new Date().toISOString(),
-          uploader: state.user
-            ? { type: "google", displayName: state.user.name }
-            : { type: "anonymous", displayName: "訪客", ipLabel: "展示 IP" },
-          thumbnailUrl: state.upload.kind === "photo" ? objectUrl : "",
-          contentUrl: objectUrl,
-          permissions: { canRename: true, canDelete: true, canCopy: true },
-        });
-        if (state.upload.kind === "photo") state.photos.unshift(record);
-        else state.files.unshift(record);
-      }
-      item.status = "success";
-      item.uploadedBytes = item.file.size;
-      completedBefore += item.file.size;
-      updateAggregateProgress(completedBefore, total);
-    } catch (error) {
-      item.status = "error";
-      item.error = error.message;
-      completedBefore += item.uploadedBytes;
-    }
-    renderUploadProgress();
-  }
-
-  state.upload.active = false;
-  window.removeEventListener("beforeunload", preventUploadExit);
-  const failures = state.upload.queue.filter((item) => item.status === "error");
-  if (failures.length) {
-    $("#progress-label").textContent = `${failures.length} 個檔案失敗，可按下方按鈕重試`;
-    $("#upload-modal-note").textContent = "成功項目已寫入 Drive；失敗項目仍留在清單內。";
-    setSyncStatus("部分上傳失敗", "offline");
-    renderUploadQueue();
-    showToast("部分檔案上傳失敗，視窗會保持開啟", "error");
-    return;
-  }
-
-  updateAggregateProgress(total, total);
-  $("#upload-speed").textContent = "完成";
-  setSyncStatus("上傳完成", "online");
   renderUploadQueue();
-  if (state.upload.kind === "photo") {
-    state.photosLoaded = false;
-    void loadPhotos(true);
-  } else {
-    state.filesLoaded = false;
-    void loadFiles(true);
-  }
-  for (let seconds = 5; seconds >= 1; seconds -= 1) {
-    if ($("#upload-modal").hidden) {
-      showToast("所有檔案已上傳完成");
-      return;
+  let successes = 0;
+  try {
+    for (const item of todo) {
+      item.status = "sending";
+      item.error = "";
+      paintItem(item);
+      try {
+        const result = await performUpload(item.file,u.kind,n=>paintProgress(item,n),"",item);
+        item.status = "done";
+        item.uploadedBytes = item.file.size;
+        const route = u.kind === "photo" ? "photos" : "files";
+        state[route] = [result, ...state[route].filter(r=>r.id!==result.id)];
+        state[route+"Loaded"] = false;
+        successes++;
+      } catch (error) {
+        item.status = "error";
+        item.error = error.status === 401 ? "請重新登入後繼續" : error.status === 403 ? "請檢查資料夾權限或雲端容量" : error.message;
+        if (!navigator.onLine || error.status === 401) break;
+      } finally {
+        paintItem(item);
+        paintTotal();
+      }
     }
-    $("#progress-label").textContent = `檔案上傳完成，${seconds} 秒後關閉`;
-    await wait(1000);
+  } finally {
+    u.active = false;
+    window.removeEventListener("beforeunload",preventUploadExit);
+    const remaining = unresolvedItems().length;
+    if (remaining) u.notice = remaining + " 個項目尚未完成。重試會略過已上傳的檔案。";
+    renderUploadQueue();
+    if (successes) {
+      const route = u.kind === "photo" ? "photos" : "files";
+      renderViews[route]();
+      void loadCollection(route,true);
+    }
+    if ($("#upload-modal").hidden) {
+      showToast(remaining ? u.notice : "已上傳 " + u.queue.length + " 個項目",remaining ? "error" : "success");
+      if (!remaining) clearQueue();
+    }
   }
-  if (!$("#upload-modal").hidden) closeModal($("#upload-modal"));
-  showToast("所有檔案已上傳完成");
 }
 
 function preventUploadExit(event) {
@@ -3516,6 +3736,7 @@ function renderGoogleSetup() {
   const clientInput = $("#setup-client-id");
   const folderInput = $("#setup-folder-input");
   const saveButton = $("#save-google-setup");
+  saveButton.hidden = !hasDriveSession();
   const loginButton = $("#bootstrap-google-login");
   const adminNote = $("#setup-admin-note");
   const online = navigator.onLine;
@@ -3548,7 +3769,7 @@ function renderGoogleSetup() {
   } else if (!state.user) {
     adminNote.textContent = "請填入 Client ID 與 Folder ID／資料夾網址，再按「儲存設定並登入」。";
   } else if (!hasDriveSession()) {
-    adminNote.textContent = `已記住 ${state.user.name}；下一次操作會自動嘗試恢復 Google Drive 授權，必要時只需確認一次。`;
+    adminNote.textContent = `已記住 ${state.user.name}；請按「恢復 Google 連線」重新授權。`;
   } else if (!settings.folderId) {
     adminNote.textContent = "Google 已授權。請按「驗證並儲存」，確認目前帳戶可讀寫此資料夾。";
   } else {
@@ -3560,10 +3781,7 @@ function renderGoogleSetup() {
     ? `資料夾 ID：${maskDriveId(settings.folderId)}`
     : "可輸入 Folder ID、完整資料夾網址，或輸入名稱讓程式搜尋／建立。";
 
-  const folderLink = safeDriveFolderLink(settings.folderWebViewLink, settings.folderId);
-  const openFolder = $("#open-storage-folder");
-  openFolder.hidden = !folderLink;
-  if (folderLink) openFolder.href = folderLink;
+  $("#copy-storage-id").hidden = !settings.folderId;
 
   let badgeState = settings.folderId ? "success" : "idle";
   let badgeLabel = settings.folderId ? (hasDriveSession() ? "已連線" : state.user ? "已記住" : "待登入") : "待設定";
@@ -3591,7 +3809,7 @@ function renderSettings() {
   });
   const driveStatus = $("#drive-status-list");
   driveStatus.replaceChildren(
-    makeStatusRow("連線架構", "純前端 REST + CORS"),
+    makeStatusRow("連線架構", "直接連線 Google Drive"),
     makeStatusRow("Google 帳戶", state.user?.email || "尚未授權"),
     makeStatusRow("目標資料夾", settings.folderName || "尚未設定"),
     ...(settings.folderId ? [makeStatusRow("資料夾 ID", maskDriveId(settings.folderId))] : []),
@@ -3603,7 +3821,7 @@ function renderSettings() {
   privacy.replaceChildren(
     makeStatusRow("API 基礎網址", "不需要"),
     makeStatusRow("Client Secret", "不使用、不可填入前端"),
-    makeStatusRow("登入保持", "記住帳號與短效權杖；逾期時於下一次操作自動恢復"),
+    makeStatusRow("登入保持", "記住帳號與短效權杖；逾期時請重新授權"),
     makeStatusRow("檔案權限", "依登入帳戶的 Google Drive 權限"),
   );
   $("#auth-setting-state").textContent = hasDriveSession() ? "已授權" : state.user ? "已記住" : "未登入";
@@ -3633,7 +3851,7 @@ async function scanStorageCandidates(notify = true) {
     const result = await api("/api/admin/storage");
     label.textContent = result.candidates.length
       ? `找到 ${result.candidates.length} 筆，共 ${formatBytes(result.totalBytes)}；可清理 7 天前資料。`
-      : "沒有 7 天前未完成的上傳或孤兒附件。";
+      : "沒有 7 天前未完成的上傳。";
     if (notify) showToast(result.candidates.length ? `找到 ${result.candidates.length} 筆待整理資料` : "Drive 儲存狀態正常");
     return result;
   } catch (error) {
@@ -3645,7 +3863,7 @@ async function scanStorageCandidates(notify = true) {
 
 async function cleanupStorageCandidates() {
   if (!hasDriveSession() || !currentFolderId()) return;
-  if (!confirm("確定要把 7 天前未完成的上傳與孤兒附件移到 Google Drive 垃圾桶嗎？")) return;
+  if (!confirm("確定要把 7 天前未完成的上傳移到 Google Drive 垃圾桶嗎？")) return;
   try {
     const result = await api("/api/admin/storage/cleanup", {
       method: "POST",
@@ -3668,12 +3886,14 @@ async function loadPublicConfig() {
 }
 
 function bootstrapGoogleLogin() {
+  if (!canSwitch()) return;
   const values = validateGoogleSetup({ requireFolder: true });
   if (!values) return;
+  if (values.googleClientId !== state.googleClientId || values.folderInput !== directSettings().folderInput) resetWorkspace();
   saveDirectSettings({
     googleClientId: values.googleClientId,
     folderInput: values.folderInput,
-    folderId: extractFolderId(values.folderInput) || "",
+    folderId: "",
     folderName: "",
   });
   state.googleClientId = values.googleClientId;
@@ -3682,7 +3902,7 @@ function bootstrapGoogleLogin() {
   state.adminSettings = normalizeAdminSettings({
     googleClientId: values.googleClientId,
     folderInput: values.folderInput,
-    folderId: extractFolderId(values.folderInput),
+    folderId: "",
     setupRequired: true,
   });
   initializeGoogleSignIn(0, true);
@@ -3692,8 +3912,13 @@ function bootstrapGoogleLogin() {
 
 async function saveGoogleSetup(event) {
   event?.preventDefault?.();
+  if (!canSwitch()) return;
   const values = validateGoogleSetup({ requireFolder: true });
   if (!values) return;
+  if (values.googleClientId !== state.googleClientId) {
+    expireDriveAuthorization();
+    clearPersistedAuth();
+  }
   if (!state.user || !hasDriveSession()) {
     bootstrapGoogleLogin();
     return;
@@ -3716,12 +3941,11 @@ async function saveGoogleSetup(event) {
       setupRequired: false,
     };
     state.googleSetupDirty = false;
+    state.pendingFolderInput = "";
     clearGoogleSetupErrors();
     setGoogleSetupFeedback("success", "已連接");
-    state.filesLoaded = false;
-    state.photosLoaded = false;
-    state.notesLoaded = false;
-    await Promise.all([loadFiles(true), loadPhotos(true), loadNotes(true)]);
+    resetWorkspace();
+    location.hash = "#files";
     showToast(`已連接「${result.folderName}」`);
   } catch (error) {
     setGoogleSetupFeedback("error", "驗證失敗");
@@ -3746,10 +3970,12 @@ function openModal(id, focusTarget = null) {
 function closeModal(target) {
   const backdrop = typeof target === "string" ? document.getElementById(target) : target?.closest?.(".modal-backdrop") || target;
   if (!backdrop || backdrop.hidden) return;
-  if (backdrop.id === "upload-modal" && state.upload.active) {
-    if (!confirm("檔案仍在上傳中。關閉視窗後會在背景繼續，離開或關閉此頁仍會中斷；確定要關閉視窗嗎？")) return;
-  }
+  if (backdrop.id === "note-modal" && state.noteBusy || backdrop.id === "rename-modal" && state.renameBusy) return;
   backdrop.hidden = true;
+  if (backdrop.id === "upload-modal") {
+    if (!state.upload.active && !unresolvedItems().length) clearQueue();
+    syncUploadChip();
+  }
   if (!$(".modal-backdrop:not([hidden])")) document.body.classList.remove("modal-open");
   if (backdrop.id === "photo-viewer") {
     state.viewerPhoto = null;
@@ -3760,7 +3986,7 @@ function closeModal(target) {
   }
   const focus = state.upload.opener || state.lastModalFocus;
   state.upload.opener = null;
-  focus?.focus?.();
+  focus?.focus?.({preventScroll:true});
 }
 
 function trapModalFocus(event) {
@@ -3827,14 +4053,47 @@ function wireDropTarget(target, onFiles) {
 }
 
 function initializeEvents() {
-  $("#toggle-file-selection").addEventListener("click", () => {
-    const selecting = $("#page-files").classList.toggle("is-selecting");
-    if (!selecting) state.selectedFiles.clear();
-    renderFiles();
+  $$("[data-icon]").forEach(span => span.replaceWith(glyph(span.dataset.icon)));
+  $("#site-origin").textContent = location.origin;
+  $("#copy-storage-id").addEventListener("click",async () => {
+    try {
+      await navigator.clipboard.writeText(currentFolderId());
+      showToast("已複製資料夾 ID");
+    } catch { window.prompt("複製資料夾 ID",currentFolderId()); }
   });
-  $("#mobile-select-all").addEventListener("change", (event) => {
-    getVisibleFiles().forEach((record) => event.target.checked ? state.selectedFiles.add(record.id) : state.selectedFiles.delete(record.id));
-    renderFiles();
+  $("#copy-origin").addEventListener("click",async ()=>{
+    try { await navigator.clipboard.writeText(location.origin); showToast("已複製 JavaScript 來源"); }
+    catch { window.getSelection()?.selectAllChildren($("#site-origin")); showToast("請複製選取的網址"); }
+  });
+  $("#toggle-file-selection").addEventListener("click", () => {
+    if (!$("#page-files").classList.toggle("is-selecting")) state.selectedFiles.clear();
+    syncSelection();
+  });
+  $("#mobile-select-all").addEventListener("change", selectResults);
+  $$("[data-route-link]").forEach(link=>link.addEventListener("click",()=>{
+    if (link.dataset.routeLink === state.route) $("#main-content").scrollTo({top:0,behavior:"instant"});
+  }));
+  $("#more-files").addEventListener("click",()=>{ state.fileLimit += 50; renderFiles(); });
+  $("#more-photos").addEventListener("click",()=>{ state.photoLimit += 36; renderPhotos(); });
+  $("#more-notes").addEventListener("click",()=>{ if (!state.loading.notes) void loadCollection("notes",true,true); });
+  $("#close-download").addEventListener("click",clearTransfer);
+  $("#download-retry").addEventListener("click",()=>{ if (transfer) void downloadDriveItem(transfer.item); });
+  $("#resume-upload").addEventListener("click",showQueue);
+  $("#empty-action").addEventListener("click",()=>{
+    if (state.errors.files || !navigator.onLine) void loadFiles(true);
+    else if (state.fileSearch || state.fileFilter !== "all") clearFilters();
+    else openUpload("file",[],true);
+  });
+  $$("[data-kind]").forEach(button=>button.addEventListener("click",()=>{
+    if (state.fileFilter === button.dataset.kind) return;
+    state.fileFilter = button.dataset.kind;
+    resetResults();
+  }));
+  document.addEventListener("keydown",event=>{
+    if (state.route === "files" && event.key === "/" && !isFormTarget(event.target) && !$(".modal-backdrop:not([hidden])")) {
+      event.preventDefault();
+      $("#file-search").focus();
+    }
   });
   $("#mobile-file-sort").addEventListener("change", (event) => {
     const [key, direction] = event.target.value.split(":");
@@ -3846,7 +4105,8 @@ function initializeEvents() {
   $("#settings-account-action").addEventListener("click", () => {
     if (hasDriveSession()) { void signOut(); return; }
     $("#connection-settings").open = true;
-    if (!state.googleClientId) { $("#setup-client-id").focus(); return; }
+    if (!$("#setup-client-id").value) { $("#setup-client-id").focus(); return; }
+    if (state.googleSetupDirty || !state.googleClientId || !directSettings().folderInput) { bootstrapGoogleLogin(); return; }
     requestGoogleSignIn();
   });
   window.addEventListener("hashchange", applyRoute);
@@ -3855,12 +4115,15 @@ function initializeEvents() {
     renderUploadQueue();
     renderVersionInfo();
     void checkForAppUpdate({ manual: false, autoApply: true });
+    void loadCurrent(true);
     showToast("網路已恢復");
   });
   window.addEventListener("offline", () => {
     updateOnlineStatus();
     renderUploadQueue();
     renderVersionInfo();
+    renderFileSurface();
+    syncSelection();
     showToast("目前離線，上傳與管理功能已暫停", "error");
   });
   window.addEventListener("beforeinstallprompt", (event) => {
@@ -3870,7 +4133,8 @@ function initializeEvents() {
   });
   document.addEventListener("paste", handlePaste);
   document.addEventListener("keydown", handleCopyShortcut);
-  document.addEventListener("pointerdown", maybeRefreshAuthorizationFromGesture, true);
+  document.addEventListener("visibilitychange", foregroundRefresh);
+  window.addEventListener("pageshow", foregroundRefresh);
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       const open = $(".modal-backdrop:not([hidden])");
@@ -3888,7 +4152,7 @@ function initializeEvents() {
     event.stopPropagation();
     toggleAccountMenu();
   });
-  $("#google-signin").addEventListener("click", requestGoogleSignIn);
+  $("#google-signin").addEventListener("click", () => connectThen("login",()=>loadCurrent()));
   $("#google-signout").addEventListener("click", signOut);
   $("#install-button").addEventListener("click", installApp);
   $("#setting-install").addEventListener("click", installApp);
@@ -3903,7 +4167,8 @@ function initializeEvents() {
   });
   $$('[data-setting-target]').forEach((button) => {
     button.addEventListener("click", () => {
-      const card = $(`[data-setting-id="${button.dataset.settingTarget}"]`);
+      if (["drive","auth"].includes(button.dataset.settingTarget)) return connectionSettings();
+      const card = $("[data-setting-id='" + button.dataset.settingTarget + "']");
       if (!card) return;
       card.open = true;
       let parent = card.parentElement;
@@ -3913,34 +4178,41 @@ function initializeEvents() {
     });
   });
 
-  $$('[data-open-upload]').forEach((button) => button.addEventListener("click", () => openUpload(button.dataset.openUpload)));
-  $("#file-dropzone").addEventListener("click", () => openUpload("file"));
-  $("#file-dropzone").addEventListener("keydown", (event) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      openUpload("file");
-    }
+  $$("[data-open-upload]").forEach(button=>button.addEventListener("click",()=>openUpload(button.dataset.openUpload,[],true)));
+  $("#shelf-action").addEventListener("click",()=>{
+    if ($("#page-files").classList.contains("welcome")) connectThen("connect",()=>loadCurrent());
+    else openUpload("file",[],true);
   });
-  wireDropTarget($("#file-dropzone"), (files) => openUpload("file", [...files]));
-  wireDropTarget($("#upload-picker"), addFilesToQueue);
-  $("#upload-input").addEventListener("change", (event) => addFilesToQueue(event.target.files));
-  $("#clear-queue").addEventListener("click", () => {
-    state.upload.queue = [];
-    renderUploadQueue();
+  $("#upload-picker").addEventListener("click",()=>$("#upload-input").click());
+  wireDropTarget($("#file-dropzone"),files=>{ if (files.length) openUpload("file",[...files]); });
+  wireDropTarget($("#upload-picker"),addFilesToQueue);
+  for (const type of ["dragover","drop"]) document.addEventListener(type,event=>{
+    if (!event.dataTransfer?.types.includes("Files")) return;
+    event.preventDefault();
+    if (type !== "drop" || event.target.closest("#upload-picker,#file-dropzone")) return;
+    const files = [...event.dataTransfer.files];
+    if (!files.length) return;
+    if (!$("#upload-modal").hidden) addFilesToQueue(files);
+    else if (!$(".modal-backdrop:not([hidden])") && ["files","photos"].includes(state.route)) openUpload(state.route==="photos"?"photo":"file",files);
   });
+  $("#upload-input").addEventListener("change",event=>addFilesToQueue(event.target.files));
+  $("#clear-queue").addEventListener("click",clearQueue);
   $("#start-upload").addEventListener("click", startUpload);
 
-  $("#file-search").addEventListener("input", (event) => {
+  let searchFrame;
+  $("#file-search").addEventListener("input",event=>{
     state.fileSearch = event.target.value;
-    renderFiles();
+    clearFileSelection();
+    cancelAnimationFrame(searchFrame);
+    searchFrame = requestAnimationFrame(resetResults);
   });
-  $("#refresh-files").addEventListener("click", () => loadFiles(true));
+  $("#refresh-files").addEventListener("click", () => hasDriveSession() ? loadFiles(true) : connectThen("refresh",()=>loadCurrent()));
   $("#zip-files").addEventListener("click", () => packageSelectedAsZip("files"));
   $("#delete-files").addEventListener("click", deleteSelectedFiles);
   $("#rename-form").addEventListener("submit", handleRename);
 
   $("#add-note").addEventListener("click", () => openNoteModal());
-  $("#refresh-notes").addEventListener("click", () => loadNotes(true));
+  $("#refresh-notes").addEventListener("click", () => hasDriveSession() ? loadNotes(true) : connectThen("refresh",()=>loadCurrent()));
   $("#note-form").addEventListener("submit", handleNoteSubmit);
   $("#delete-note-modal").addEventListener("click", () => {
     const note = state.notes.find((item) => item.id === $("#note-id").value);
@@ -3948,13 +4220,15 @@ function initializeEvents() {
   });
   $("#note-attachment-input").addEventListener("change", (event) => addNoteAttachments(event.target.files));
 
-  $("#refresh-photos").addEventListener("click", () => loadPhotos(true));
+  $("#refresh-photos").addEventListener("click", () => hasDriveSession() ? loadPhotos(true) : connectThen("refresh",()=>loadCurrent()));
   $("#zip-photos").addEventListener("click", () => packageSelectedAsZip("photos"));
   $("#delete-photos").addEventListener("click", deleteSelectedPhotos);
   $("#download-photo").addEventListener("click", handleViewerDownloadClick);
   $("#copy-photo").addEventListener("click", handleViewerCopyClick);
   $$('[data-photo-filter]').forEach((button) =>
     button.addEventListener("click", () => {
+      state.selectedPhotos.clear();
+      state.photoLimit = 36;
       state.photoFilter = button.dataset.photoFilter;
       $$('[data-photo-filter]').forEach((entry) => entry.classList.toggle("is-active", entry === button));
       renderPhotos();
@@ -4020,12 +4294,11 @@ async function initialize() {
   })();
   await Promise.all([loadPublicConfig(), restoreSession()]);
   initializeGoogleSignIn();
-  if (state.canManage) {
-    await loadAdminSettings();
-    await Promise.all([loadFiles(true), loadPhotos(true), loadNotes(true)]);
-  } else if (state.user) {
-    setSyncStatus("帳號已記住，點一下恢復連線", "checking");
-  }
+  if (state.canManage) await loadAdminSettings();
+  state.booted = true;
+  updateOnlineStatus();
+  renderFileSurface();
+  applyRoute();
   const setupNotice = sessionStorage.getItem("drivedock_setup_notice") || sessionStorage.getItem("drivedock_bootstrap_notice");
   if (setupNotice) {
     sessionStorage.removeItem("drivedock_setup_notice");

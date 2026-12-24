@@ -1,5 +1,5 @@
-/* DriveDock V3.0.1. Cache only the app shell; never cache Google/Drive data. */
-const VERSION = "3.0.1";
+/* DriveDock V3.3.0. Cache only the app shell; never cache Google/Drive data. */
+const VERSION = "3.3.0";
 const SCOPE = new URL(self.registration.scope);
 const CACHE_PREFIX = `drivedock:${SCOPE.pathname}:`;
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
@@ -15,16 +15,20 @@ self.addEventListener("install", (event) => {
     const entries = await Promise.all(ASSETS.map(async (name) => {
       const response = await fetch(versionURL(name), { cache: "reload" });
       if (!response.ok) throw new Error(`Missing app asset: ${name}`);
-      if (name === "app.js" && !(await response.clone().text()).includes(`const APP_VERSION = "${VERSION}"`)) {
-        throw new Error("App script and worker versions differ");
-      }
-      return [name, response];
+      // Consume each body immediately so outstanding downloads cannot starve the connection pool.
+      const bytes = await response.arrayBuffer();
+      const marker = {
+        "app.js": 'const APP_VERSION = "' + VERSION + '"',
+        "index.html": "app.js?v=" + VERSION,
+        "styles.css": "DriveDock " + VERSION,
+      }[name];
+      if (marker && !new TextDecoder().decode(bytes).includes(marker)) throw new Error("Release mismatch: " + name);
+      const headers = new Headers(response.headers);
+      for (const key of ["content-encoding","content-length","transfer-encoding","vary"]) headers.delete(key);
+      return [name, new Response(bytes,{ headers })];
     }));
     const cache = await caches.open(CACHE_NAME);
-    await Promise.all(entries.map(async ([name, response]) => {
-      await cache.put(shellURL(name), response.clone());
-      await cache.put(versionURL(name), response);
-    }));
+    await Promise.all(entries.map(([name, response]) => cache.put(shellURL(name), response)));
   })());
   // The page explicitly activates updates after confirming no upload/edit is in progress.
 });
@@ -68,6 +72,8 @@ self.addEventListener("fetch", (event) => {
   if (!ASSET_PATHS.has(url.pathname)) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
-    return await cache.match(request) || fetch(request);
+    const requestedVersion = url.searchParams.get("v");
+    if (requestedVersion && requestedVersion !== VERSION) return fetch(request);
+    return await cache.match(request, { ignoreSearch: true }) || fetch(request);
   })());
 });
