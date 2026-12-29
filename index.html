@@ -8,24 +8,24 @@
 <meta content="yes" name="apple-mobile-web-app-capable">
 <meta content="black-translucent" name="apple-mobile-web-app-status-bar-style">
 <meta content="雲匣" name="apple-mobile-web-app-title">
-<meta content="雲匣 DriveDock：免後端、直接連線 Google Drive 的跨裝置 PWA 檔案櫃。" name="description">
+<meta content="雲匣 DriveDock：直接連線 Google Drive 的跨裝置 PWA 檔案櫃。" name="description">
 <meta content="default-src 'self'; script-src 'self' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https:; frame-src https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'" http-equiv="Content-Security-Policy">
 <title>雲匣 DriveDock</title>
-<link href="./manifest.webmanifest?v=3.3.0" rel="manifest">
-<link href="./favicon.ico?v=3.3.0" rel="shortcut icon" type="image/x-icon">
-<link href="./icon-192.png?v=3.3.0" rel="icon" sizes="192x192" type="image/png">
-<link href="./apple-touch-icon.png?v=3.3.0" rel="apple-touch-icon" sizes="180x180">
+<link href="./manifest.webmanifest?v=3.4.0" rel="manifest">
+<link href="./favicon.ico?v=3.4.0" rel="shortcut icon" type="image/x-icon">
+<link href="./icon-192.png?v=3.4.0" rel="icon" sizes="192x192" type="image/png">
+<link href="./apple-touch-icon.png?v=3.4.0" rel="apple-touch-icon" sizes="180x180">
 <link href="https://accounts.google.com" rel="preconnect">
-<link href="./styles.css?v=3.3.0" rel="stylesheet">
-<script src="./config.js?v=3.3.0"></script>
-<script src="./app.js?v=3.3.0" type="module"></script>
+<link href="./styles.css?v=3.4.0" rel="stylesheet">
+<script src="./config.js?v=3.4.0"></script>
+<script src="./app.js?v=3.4.0" type="module"></script>
 </head>
 <body>
 <a class="skip-link" href="#main-content">跳到主要內容</a>
 <div class="app-shell">
 <aside aria-label="主要導覽" class="sidebar">
 <a aria-label="雲匣 DriveDock 首頁" class="brand" href="#files">
-<img alt="" height="44" src="./icon-192.png?v=3.3.0" width="44">
+<img alt="" height="44" src="./icon-192.png?v=3.4.0" width="44">
 <span>
 <strong>雲匣</strong>
 <small>DriveDock</small>
@@ -57,7 +57,7 @@
 <div class="app-main">
 <header class="topbar">
 <div class="mobile-brand">
-<img alt="" height="36" src="./icon-192.png?v=3.3.0" width="36">
+<img alt="" height="36" src="./icon-192.png?v=3.4.0" width="36">
 <span><strong>雲匣</strong><small>DriveDock</small></span>
 </div>
 <div class="page-heading">
@@ -65,7 +65,7 @@
 <h1 id="page-title">檔案總覽</h1>
 </div>
 <div class="topbar-actions">
-<span aria-label="目前應用程式版本" class="top-version-badge" id="top-version-badge" title="目前應用程式版本"><span class="top-version-label">目前</span><strong id="top-version-value">V3.3.0</strong></span>
+<span aria-label="目前應用程式版本" class="top-version-badge" id="top-version-badge" title="目前應用程式版本"><span class="top-version-label">目前</span><strong id="top-version-value">V3.4.0</strong></span>
 <span class="sync-pill" id="sync-pill">
 <span aria-hidden="true" class="status-dot"></span>
 <span>Drive 檢查中</span>
@@ -260,9 +260,16 @@
 <h2 id="settings-title">設定</h2>
 <p>管理帳戶、外觀與版本更新</p>
 </div>
-<span class="version-pill" id="settings-version-pill">V3.3.0</span>
+<span class="version-pill" id="settings-version-pill">V3.4.0</span>
 </div>
 <div class="settings-account"><span class="account-avatar" id="settings-account-avatar">?</span><div><strong id="settings-account-name">Google 帳戶</strong><small id="settings-account-status">尚未登入</small></div><button type="button" class="secondary-button" id="settings-account-action">登入</button></div>
+<section class="login-controls">
+<label class="auto-update-option" for="auto-login">
+<input type="checkbox" id="auto-login" checked>
+<span><strong>開啟時自動登入 Google</strong><small id="login-status" role="status">正在檢查這台裝置的登入狀態…</small></span>
+</label>
+<button class="secondary-button" type="button" id="enable-device" hidden>啟用自動續期</button>
+</section>
 <details class="setting-card setup-details" id="connection-settings"><summary><span><strong>Google Drive 連線設定</strong><small>帳戶授權與儲存資料夾</small></span></summary><section aria-labelledby="google-setup-title" class="google-setup-card" id="google-setup-card">
 <div class="google-setup-head">
 <div>
@@ -318,7 +325,7 @@
 </button>
 <button class="settings-overview-card is-version" data-setting-target="version" type="button">
 <span>應用程式版本</span>
-<strong id="overview-version">V3.3.0</strong>
+<strong id="overview-version">V3.4.0</strong>
 <small id="overview-update-state">自動檢查更新</small>
 </button>
 </section>
@@ -331,10 +338,10 @@
 <div class="setting-body version-control">
 <dl class="definition-grid version-definition-grid">
 <div hidden=""><dt>應用程式</dt><dd>雲匣 DriveDock</dd></div>
-<div><dt>目前版本</dt><dd id="current-version-value">V3.3.0</dd></div>
+<div><dt>目前版本</dt><dd id="current-version-value">V3.4.0</dd></div>
 <div><dt>最新版本</dt><dd id="latest-version-value">檢查中</dd></div>
-<div hidden=""><dt>最新建置日期</dt><dd id="build-date-value">2026-12-24</dd></div>
-<div hidden=""><dt>最新快取版本</dt><dd id="cache-version-value">drivedock-v3.3.0</dd></div>
+<div hidden=""><dt>最新建置日期</dt><dd id="build-date-value">2026-12-29</dd></div>
+<div hidden=""><dt>最新快取版本</dt><dd id="cache-version-value">drivedock-v3.4.0</dd></div>
 <div hidden=""><dt>上次檢查</dt><dd id="last-update-check">尚未檢查</dd></div>
 </dl>
 <div aria-live="polite" class="update-status-panel" data-state="checking" id="update-status-panel" role="status">
@@ -422,11 +429,11 @@
 <details class="setting-card" data-setting-id="auth" id="settings-auth">
 <summary>
 <span class="setting-index">04</span>
-<span><strong>Google 帳戶登入</strong><small>Google Identity Services Token Model</small></span>
+<span><strong>Google 帳戶登入</strong><small>自動登入與裝置連線</small></span>
 <span class="setting-state" id="auth-setting-state">未連線</span>
 </summary>
 <div class="setting-body">
-<p>使用 Google Identity Services 取得短效 Access Token，再由瀏覽器直接呼叫 Google Drive REST API。重新開啟 PWA 時會恢復尚未過期的授權；授權到期後，請按「恢復 Google 連線」。</p>
+<p>已啟用自動續期的裝置可在授權到期後恢復連線。若 Google 要求再次確認，請點「恢復 Google 連線」。</p>
 <div class="status-list">
 <div><span>授權範圍</span><strong>Google Drive + 基本帳戶資料</strong></div>
 <div><span>登入保持</span><strong>記住帳號與短效權杖，登出時清除</strong></div>
@@ -436,7 +443,7 @@
 <details class="setting-card" data-setting-id="privacy">
 <summary>
 <span class="setting-index">05</span>
-<span><strong>權限與隱私</strong><small>無後端、無匿名上傳、無私密金鑰</small></span>
+<span><strong>權限與隱私</strong><small>帳戶權限與資料保護</small></span>
 <span class="setting-state">本機控管</span>
 </summary>
 <div class="setting-body">

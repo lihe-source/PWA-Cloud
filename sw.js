@@ -1,5 +1,5 @@
-/* DriveDock V3.3.0. Cache only the app shell; never cache Google/Drive data. */
-const VERSION = "3.3.0";
+/* DriveDock V3.4.0. Cache only the app shell; never cache Google/Drive data. */
+const VERSION = "3.4.0";
 const SCOPE = new URL(self.registration.scope);
 const CACHE_PREFIX = `drivedock:${SCOPE.pathname}:`;
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;

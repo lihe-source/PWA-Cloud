@@ -25,8 +25,8 @@ const CONFIG = Object.freeze({
 });
 const DEMO_MODE = false;
 const APP_ID = "drivedock";
-const APP_VERSION = "3.3.0"; // Version belongs to this script, independent of retained public config.
-const APP_BUILD_DATE = "2026-12-24";
+const APP_VERSION = "3.4.0"; // Version belongs to this script, independent of retained public config.
+const APP_BUILD_DATE = "2026-12-29";
 const APP_CACHE_NAME = `drivedock-v${APP_VERSION}`;
 const VERSION_MANIFEST_URL = "./version.json";
 const DRIVE_API_BASE = "https://www.googleapis.com/drive/v3";
@@ -320,6 +320,229 @@ function currentFolderId() {
   return String(state?.adminSettings?.folderId || directSettings().folderId || "").trim();
 }
 
+// Google session lifecycle. Only an opaque session ID and a non-exportable
+// device key persist for renewal. Google refresh tokens never reach this app.
+const DEVICE_KEY = "drivedock_device_v1";
+const AUTO_KEY = "drivedock_auto_login";
+const BLOCK_KEY = "drivedock_signed_out";
+const service = (() => {
+  try {
+    const url = new URL(baseConfig.AUTH_SERVICE);
+    if (url.protocol === "https:" && url.pathname === "/" && !url.username && !url.password) return url.origin;
+  } catch { /* Static installation */ }
+  return "";
+})();
+let generation = 0, renewal = null, renewalTimer = 0, restoring = false, lastRenewError = "";
+const autoLogin = () => localStorage.getItem(AUTO_KEY) !== "false";
+const autoAllowed = () => autoLogin() && !localStorage.getItem(BLOCK_KEY);
+const validHandle = value => /^[a-f0-9]{64}$/.test(value);
+function deviceRecord() {
+  const entry = readLocalJson(DEVICE_KEY,null);
+  if (!service || entry?.origin !== service || entry.clientId !== state.googleClientId ||
+      !state.user?.id || entry.sub !== state.user.id || !validHandle(entry.handle)) return null;
+  return entry;
+}
+
+function keyStore(operation, key, value) {
+  return new Promise((resolve,reject)=>{
+    const open = indexedDB.open("drivedock-login",1);
+    open.onupgradeneeded = ()=>open.result.createObjectStore("keys");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = ()=>{
+      const db = open.result;
+      const tx = db.transaction("keys",operation==="get" ? "readonly" : "readwrite");
+      const table = tx.objectStore("keys");
+      const req = operation === "put" ? table.put(value,key) : table[operation](key);
+      tx.oncomplete = ()=>{ db.close(); resolve(req.result); };
+      tx.onabort = ()=>{ db.close(); reject(tx.error); };
+    };
+  });
+}
+async function postAuth(path, body) {
+  const res = await fetch(service + "/" + path,{
+    method:"POST", credentials:"omit", cache:"no-store", redirect:"error", signal:AbortSignal.timeout(12000),
+    headers:{"Content-Type":"application/json","X-DriveDock":"1"},body:JSON.stringify(body)
+  });
+  const payload = await res.json().catch(()=>({}));
+  if (!res.ok) throw makeApiError(payload.error || "連線失敗",res.status);
+  return payload;
+}
+async function signedRequest(device,path) {
+  const key = await keyStore("get",device.handle);
+  if (!key) throw makeApiError("找不到此裝置的登入資料",401);
+  const time = Date.now(), nonce = crypto.randomUUID();
+  const bytes = new TextEncoder().encode([service,path,device.handle,time,nonce].join("\n"));
+  const proof = await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},key,bytes);
+  const signature = btoa(String.fromCharCode(...new Uint8Array(proof)));
+  return postAuth(path,{handle:device.handle, time, nonce, signature});
+}
+function discardDevice(notify=true) {
+  const record = readLocalJson(DEVICE_KEY,null);
+  localStorage.removeItem(DEVICE_KEY);
+  if (!record || !validHandle(record.handle)) return;
+  void (async ()=>{
+    try {
+      if (notify && service && record.origin === service) await signedRequest(record,"logout");
+    } catch { /* Deleting the device key is sufficient to stop local sign-in offline. */ }
+    finally { await keyStore("delete",record.handle).catch(()=>{}); }
+  })();
+}
+function stopAutoSession() {
+  generation++;
+  clearTimeout(renewalTimer);
+  restoring = false;
+  lastRenewError = "";
+  discardDevice();
+  localStorage.setItem(BLOCK_KEY,"1");
+  try { if (oneTapTried) globalThis.google?.accounts?.id?.disableAutoSelect?.(); } catch { /* Local sign-out still applies. */ }
+}
+async function exchangeDeviceCode(response,clientId,epoch) {
+  if (!response.code) throw new Error("Google 未授予存取權");
+  const pair = await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},false,["sign","verify"]);
+  const publicKey = await crypto.subtle.exportKey("jwk",pair.publicKey);
+  const result = await postAuth("exchange",{clientId,code:response.code,publicKey});
+  if (epoch !== generation) return;
+  if (result.handle && validHandle(result.handle)) {
+    await keyStore("put",result.handle,pair.privateKey);
+    if (epoch !== generation) { await keyStore("delete",result.handle); return; }
+  }
+  return result;
+}
+
+function scheduleRenewal() {
+  clearTimeout(renewalTimer);
+  if (!autoAllowed() || !deviceRecord() || !state.tokenExpiresAt || document.hidden || lastRenewError) return;
+  const delay = Math.max(10000,state.tokenExpiresAt-Date.now()-90000);
+  renewalTimer = setTimeout(()=>{ if (!document.hidden && navigator.onLine) void restoreDevice(true); },delay);
+}
+function renderLoginStatus() {
+  $("#auto-login").checked = autoLogin();
+  $("#auto-login").disabled = !!(state.authRequestInFlight || restoring);
+  const remembered = !!deviceRecord();
+  $("#enable-device").hidden = !service || !autoLogin() || remembered || !hasDriveSession();
+  $("#enable-device").disabled = state.authRequestInFlight || restoring || !navigator.onLine;
+  $("#login-status").textContent = !autoLogin() ? "關閉後，下次開啟需重新登入。" :
+    restoring ? "正在恢復 Google Drive 連線…" : lastRenewError ? lastRenewError :
+    !autoAllowed() ? "已登出。手動登入後才會恢復自動登入。" :
+    remembered ? "此裝置已啟用自動續期。" :
+    service && hasDriveSession() ? "目前僅沿用有效授權。請在下方啟用自動續期。" :
+    service ? "首次授權後，開啟時自動恢復 Drive 連線。" : "會沿用有效授權。此網站未設定續期服務，到期後需點一下登入。";
+}
+
+async function restoreDevice(force=false) {
+  if (renewal) return renewal;
+  const record = deviceRecord();
+  if (!autoAllowed() || !record || !navigator.onLine || state.authRequestInFlight) return false;
+  if (!force && hasDriveSession() && state.tokenExpiresAt > Date.now()+90000) return true;
+  const epoch = generation;
+  const current = () => generation === epoch && autoAllowed() && deviceRecord()?.handle === record.handle;
+  restoring = true;
+  lastRenewError = "";
+  renderLoginStatus();
+  if (!hasDriveSession()) {
+    setSyncStatus("正在自動登入");
+    $("#shelf-action").disabled = true;
+    $("#shelf-title").textContent = "正在恢復連線…";
+  }
+  renewal = (async()=>{
+    try {
+      const result = await signedRequest(record,"session");
+      if (!current()) return false;
+      if (!result.access_token || result.sub !== record.sub || !(result.expires_in > 15)) throw makeApiError("帳戶不符",401);
+      state.accessToken = result.access_token;
+      state.tokenExpiresAt = Date.now() + result.expires_in * 1000;
+      state.canManage = true;
+      state.authNeedsReconnect = false;
+      state.googleSetupFeedback = null;
+      persistAuthSession();
+      scheduleRenewal();
+      return true;
+    } catch (err) {
+      if (!current()) return false;
+      if (err.status === 401 || err.status === 403) {
+        discardDevice(false);
+        expireDriveAuthorization();
+        lastRenewError = "自動登入已失效，請重新授權。";
+      } else {
+        lastRenewError = "暫時無法連線，稍後會自動重試。";
+        clearTimeout(renewalTimer);
+        renewalTimer = setTimeout(()=>{ if (!document.hidden) void resumeApp(true); },60000);
+      }
+      return false;
+    } finally {
+      renewal = null;
+      restoring = false;
+      $("#shelf-action").disabled = false;
+      renderAccount();
+      updateOnlineStatus();
+      renderFileSurface();
+      renderLoginStatus();
+    }
+  })();
+  return renewal;
+}
+
+async function resumeApp(force=false) {
+  if (!state.booted || document.hidden || !navigator.onLine || state.authRequestInFlight) return;
+  const wasConnected = hasDriveSession();
+  if (autoAllowed() && deviceRecord()) await restoreDevice();
+  if (hasDriveSession()) scheduleRenewal();
+  else {
+    if (state.accessToken) expireDriveAuthorization();
+    renderFileSurface();
+    return;
+  }
+  if ((!wasConnected || force) && !state.loading[state.route]) void loadCurrent(true);
+  else foregroundRefresh();
+}
+
+// A verified One Tap credential is profile-only. Never send it to Drive.
+let oneTapTried = false;
+function jwtBytes(part) {
+  return Uint8Array.from(atob(part.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
+}
+async function tryProfileLogin() {
+  const id = globalThis.google?.accounts?.id;
+  const clientId = state.googleClientId;
+  const allowed = () => state.booted && !lastRenewError && !hasDriveSession() && !deviceRecord() && autoAllowed() &&
+    !state.authRequestInFlight && !document.hidden && navigator.onLine && clientId === state.googleClientId;
+  if (oneTapTried || !allowed() || !id || !isValidGoogleClientId(clientId) || !directSettings().folderInput ||
+      !state.user?.id || state.route === "settings" || !matchMedia("(pointer: coarse), (max-width: 820px)").matches) return;
+  oneTapTried = true;
+  const nonce = crypto.randomUUID(), epoch = generation, sub = state.user.id;
+  try {
+    id.initialize({client_id:clientId, auto_select:true, nonce, login_hint:sub, cancel_on_tap_outside:true,
+      callback: async ({credential})=>{
+        try {
+          if (epoch !== generation || !allowed()) return;
+          const parts = credential.split(".");
+          if (parts.length !== 3) return;
+          const decode = part=>JSON.parse(new TextDecoder().decode(jwtBytes(part)));
+          const header = decode(parts[0]);
+          if (header.alg !== "RS256" || !header.kid) return;
+          const res = await fetch("https://www.googleapis.com/oauth2/v3/certs",{signal:AbortSignal.timeout(7000)});
+          const jwk = (await res.json()).keys.find(k=>k.kid===header.kid && k.kty==="RSA" && k.use==="sig");
+          if (!jwk) return;
+          const alg = {name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"};
+          const key = await crypto.subtle.importKey("jwk",jwk,alg,false,["verify"]);
+          const message = new TextEncoder().encode(parts[0]+"."+parts[1]);
+          if (!await crypto.subtle.verify(alg,key,jwtBytes(parts[2]),message)) return;
+          const profile = decode(parts[1]);
+          if (profile.aud !== clientId || profile.sub !== sub || profile.nonce !== nonce ||
+              !["accounts.google.com","https://accounts.google.com"].includes(profile.iss) ||
+              !(profile.exp*1000 > Date.now()) || epoch !== generation || !allowed()) return;
+          state.user = {id:sub,name:profile.name||profile.email,email:profile.email||"",picture:profile.picture||""};
+          state.profileOnly = true;
+          renderAccount();
+          renderFileSurface();
+          setSyncStatus("帳戶已確認，待連接 Drive");
+        } catch { /* Leave the user-initiated Drive button available. */ }
+      }
+    });
+    id.prompt();
+  } catch { /* One Tap is optional, in particular for iOS standalone apps. */ }
+}
+
 function hasDriveSession() {
   return Boolean(state?.accessToken && Date.now() < Number(state.tokenExpiresAt || 0) - AUTH_VALIDITY_SKEW_MS);
 }
@@ -344,8 +567,9 @@ function readPersistedAuth() {
 
 function persistAuthSession() {
   if (!state.user) return;
+  if (!autoLogin()) return;
   localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify({
-    accessToken: state.accessToken || "",
+    accessToken: deviceRecord() ? "" : state.accessToken || "",
     tokenExpiresAt: Number(state.tokenExpiresAt || 0),
     clientId: state.googleClientId || state.tokenClientId || "",
     user: state.user,
@@ -392,6 +616,7 @@ async function parseGoogleError(response) {
 }
 
 async function driveFetch(pathOrUrl, options = {}) {
+  if (!hasDriveSession() && deviceRecord()) await restoreDevice();
   if (!hasDriveSession()) throw makeApiError("Google 授權已失效，請重新登入", 401, "AUTH_REQUIRED");
   const raw = Boolean(options.raw);
   const url = /^https?:\/\//i.test(String(pathOrUrl))
@@ -432,7 +657,12 @@ async function driveFetch(pathOrUrl, options = {}) {
   if (!response.ok) {
     const error = await parseGoogleError(response);
     if (response.status === 401 && token === state.accessToken) {
-      expireDriveAuthorization({ preserveAccount: true });
+      if (!options.renewed && deviceRecord() && await restoreDevice(true)) {
+        return driveFetch(pathOrUrl,{...options,renewed:true});
+      }
+      if (token === state.accessToken) expireDriveAuthorization({ preserveAccount:true });
+    } else if (response.status === 401 && !options.renewed && hasDriveSession()) {
+      return driveFetch(pathOrUrl,{...options,renewed:true});
     }
     throw error;
   }
@@ -1516,7 +1746,7 @@ async function checkForAppUpdate({ manual = false, autoApply = true } = {}) {
 }
 
 function updateWouldInterruptWork() {
-  return busyWorkspace() || unresolvedItems().length || state.authRequestInFlight || transfer?.url ||
+  return restoring || busyWorkspace() || unresolvedItems().length || state.authRequestInFlight || transfer?.url ||
     state.googleSetupBusy || state.googleSetupDirty || state.downloadingIds.size > 0 ||
     state.deletingNoteIds.size > 0 || Boolean(state.copyingPhotoId) ||
     Boolean($("#note-modal:not([hidden]), #rename-modal:not([hidden]), #upload-modal:not([hidden])"));
@@ -1778,6 +2008,7 @@ function loadGoogleIdentityServices({ forceReload = false } = {}) {
 }
 
 function renderAccount() {
+  renderLoginStatus();
   const user = state.user;
   const authorized = hasDriveSession();
   const remembered = Boolean(user && !authorized);
@@ -1825,8 +2056,9 @@ function renderAccount() {
 }
 
 async function restoreSession() {
-  const stored = readPersistedAuth();
-  const hint = readLocalJson("drivedock_profile_hint", null);
+  const saved = autoAllowed() ? readPersistedAuth() : null;
+  const stored = saved && saved.clientId === state.googleClientId ? saved : null;
+  const hint = stored?.user;
   const configuredClientId = normalizeGoogleClientId(state.googleClientId || directSettings().googleClientId || CONFIG.GOOGLE_CLIENT_ID);
   state.user = stored?.user || (hint?.name || hint?.email ? {
     id: String(hint.id || hint.email || ""),
@@ -1840,27 +2072,45 @@ async function restoreSession() {
   state.authNeedsReconnect = Boolean(state.user);
 
   const sameClient = !stored?.clientId || !configuredClientId || stored.clientId === configuredClientId;
-  if (stored?.accessToken && stored.tokenExpiresAt > Date.now() + AUTH_VALIDITY_SKEW_MS && sameClient) {
+  if (!deviceRecord() && stored?.accessToken && stored.tokenExpiresAt > Date.now() + AUTH_VALIDITY_SKEW_MS && sameClient) {
     state.accessToken = stored.accessToken;
     state.tokenExpiresAt = stored.tokenExpiresAt;
     state.canManage = true;
     state.authNeedsReconnect = false;
   }
+  if (deviceRecord() && navigator.onLine) await restoreDevice();
   renderAccount();
 }
 
-async function finishGoogleAuthorization(response) {
+async function finishGoogleAuthorization(response,epoch=generation) {
   if (!response?.access_token) {
     throw makeApiError(response?.error_description || response?.error || "Google 未回傳存取權杖", 401, "TOKEN_FAILED");
   }
   const previousUser = state.user?.id;
   const previousFolder = currentFolderId();
-  const userResponse = await fetch(GOOGLE_USERINFO_URL, {
-    headers: { Authorization: "Bearer " + response.access_token },
-    cache: "no-store", signal: AbortSignal.timeout(20000),
-  });
-  if (!userResponse.ok) throw await parseGoogleError(userResponse);
-  const profile = await userResponse.json();
+  let profile = response.profile;
+  if (!profile) {
+    const userResponse = await fetch(GOOGLE_USERINFO_URL, {
+      headers: { Authorization: "Bearer " + response.access_token },
+      cache: "no-store", signal: AbortSignal.timeout(20000),
+    });
+    if (!userResponse.ok) throw await parseGoogleError(userResponse);
+    profile = await userResponse.json();
+  }
+  if (generation !== epoch) return;
+  if (!profile.sub || (response.sub && response.sub !== profile.sub)) throw new Error("無法確認 Google 帳戶");
+  lastRenewError = "";
+  localStorage.removeItem(BLOCK_KEY);
+  state.profileOnly = false;
+  if (service && autoLogin()) {
+    discardDevice();
+    if (validHandle(response.handle)) {
+      localStorage.setItem(DEVICE_KEY,JSON.stringify({handle:response.handle,clientId:state.googleClientId,sub:profile.sub,origin:service}));
+    } else {
+      lastRenewError = "Google 未提供續期權限。請重新授權以啟用自動續期。";
+      showToast(lastRenewError,"error");
+    }
+  }
   state.accessToken = response.access_token;
   state.tokenExpiresAt = Date.now() + Math.max(60, Number(response.expires_in || 3600)) * 1000;
   state.authNeedsReconnect = false;
@@ -1877,6 +2127,7 @@ async function finishGoogleAuthorization(response) {
   }
   state.canManage = true;
   persistAuthSession();
+  scheduleRenewal();
   renderAccount();
   closeAccountMenu();
   setSyncStatus("Google Drive 已授權", "online");
@@ -1931,19 +2182,31 @@ function initializeGoogleSignIn(attempt = 0, force = false) {
   const clientId = normalizeGoogleClientId(state.googleClientId || directSettings().googleClientId || CONFIG.GOOGLE_CLIENT_ID);
   if (!clientId || !isValidGoogleClientId(clientId) || !isGoogleIdentityReady()) return false;
   if (!force && state.tokenClient && state.tokenClientId === clientId) return true;
-  state.tokenClient = globalThis.google.accounts.oauth2.initTokenClient({
+  const api = globalThis.google.accounts.oauth2;
+  const epoch = generation;
+  const useCode = !!service && autoLogin();
+  const hint = state.user?.id || state.user?.email;
+  const config = {
     client_id: clientId,
     scope: GOOGLE_OAUTH_SCOPE,
-    callback: (response) => {
-      void finishGoogleAuthorization(response).catch((error) => {
+    ...(hint ? {login_hint:hint} : {}),
+    callback: async response => {
+      if (epoch !== generation || !state.authRequestInFlight || clientId !== state.googleClientId) return;
+      try {
+        if (response.error) throw new Error(response.error_description || response.error);
+        const auth = useCode ? await exchangeDeviceCode(response,clientId,epoch) : response;
+        if (epoch === generation) await finishGoogleAuthorization(auth,epoch);
+      } catch (error) {
+        if (epoch !== generation) return;
         state.authRequestInFlight = false;
         state.pendingAction = null;
         state.authNeedsReconnect = Boolean(state.user);
-        showToast(`Google 授權失敗：${error.message}`, "error");
+        showToast("Google 授權失敗：" + error.message,"error");
         renderAccount();
-      });
+      } finally { renderLoginStatus(); }
     },
     error_callback: (error) => {
+      if (epoch !== generation) return;
       state.authRequestInFlight = false;
       state.pendingAction = null;
       state.authNeedsReconnect = Boolean(state.user);
@@ -1951,7 +2214,8 @@ function initializeGoogleSignIn(attempt = 0, force = false) {
       if (error?.type !== "popup_closed") showToast(`Google 授權視窗失敗：${reason}`, "error");
       renderAccount();
     },
-  });
+  };
+  state.tokenClient = useCode ? api.initCodeClient({...config,ux_mode:"popup"}) : api.initTokenClient(config);
   state.tokenClientId = clientId;
   state.googleSignInClientId = clientId;
   state.googleIdentityStatus = "ready";
@@ -1961,6 +2225,8 @@ function initializeGoogleSignIn(attempt = 0, force = false) {
 }
 
 async function requestGoogleSignIn(options = {}) {
+  if (state.authRequestInFlight || restoring) return false;
+  try { if (oneTapTried) globalThis.google?.accounts?.id?.cancel?.(); } catch { /* Continue with manual authorization. */ }
   const forceConsent = options?.forceConsent === true;
   const quiet = options?.quiet === true;
   const clientId = normalizeGoogleClientId(state.googleClientId || directSettings().googleClientId || CONFIG.GOOGLE_CLIENT_ID);
@@ -1995,10 +2261,13 @@ async function requestGoogleSignIn(options = {}) {
   const hasGrantedBefore = localStorage.getItem("drivedock_oauth_granted") === "1";
   state.authRequestInFlight = true;
   try {
-    state.tokenClient.requestAccessToken({ prompt: forceConsent || !hasGrantedBefore ? "consent" : "" });
+    renderLoginStatus();
+    if (service && autoLogin()) state.tokenClient.requestCode();
+    else state.tokenClient.requestAccessToken({ prompt: forceConsent || !hasGrantedBefore ? "consent" : "" });
     return true;
   } catch (error) {
     state.authRequestInFlight = false;
+    renderLoginStatus();
     if (!quiet) {
       const message = /popup|gesture|allowed/i.test(String(error?.message || ""))
         ? "Google 授權服務已載入，請再按一次「使用 Google 登入」"
@@ -2011,11 +2280,9 @@ async function requestGoogleSignIn(options = {}) {
 
 async function signOut() {
   if (!canSwitch()) return;
-  const token = state.accessToken;
+  stopAutoSession();
+  state.profileOnly = false;
   resetWorkspace();
-  if (token && globalThis.google?.accounts?.oauth2?.revoke) {
-    try { globalThis.google.accounts.oauth2.revoke(token, () => {}); } catch { /* local sign-out still succeeds */ }
-  }
   if (state.photoObjectUrl) URL.revokeObjectURL(state.photoObjectUrl);
   state.photoObjectUrl = "";
   state.accessToken = "";
@@ -2336,6 +2603,15 @@ function renderFileSurface() {
     setup ? "用同一個資料夾，在手機和電腦間傳檔。" : "重新連線後，即可查看你的檔案、備註與相片。";
   const btn = $("#shelf-action");
   btn.replaceChildren(glyph(ready ? "upload" : "connect"),ready ? "選擇檔案" : setup ? "設定連線" : "使用 Google 登入");
+  if (!ready && !setup && state.profileOnly) {
+    $("#shelf-title").textContent = "你好，" + state.user.name;
+    $("#shelf-description").textContent = "Google 帳戶已確認，連接 Drive 後即可查看檔案。";
+    btn.replaceChildren(glyph("connect"),"連接 Google Drive");
+  } else if (!ready && !setup && state.user) {
+    $("#shelf-title").textContent = restoring ? "正在恢復連線…" : "歡迎回來，" + state.user.name;
+    $("#shelf-description").textContent = !navigator.onLine ? "目前離線，恢復網路後會再試。" : lastRenewError || "請確認 Google 授權，繼續使用雲匣。";
+    btn.replaceChildren(glyph("connect"),"恢復 Google 連線");
+  }
   const empty = $("#file-empty");
   empty.hidden = currentResults.length > 0;
   $("#file-table").hidden = !empty.hidden;
@@ -2377,6 +2653,19 @@ function connectionSettings() {
 }
 
 function connectThen(type, run) {
+  if (renewal) {
+    const key = accountKey();
+    void renewal.then(ok=>{ if (ok && key===accountKey()) void run(); });
+    return;
+  }
+  if (deviceRecord() && autoAllowed() && !hasDriveSession() && navigator.onLine) {
+    const key = accountKey();
+    void restoreDevice().then(ok=>{
+      if (ok && key===accountKey()) void run();
+      else showToast(lastRenewError || "請重新登入 Google","error");
+    });
+    return;
+  }
   if (!state.googleClientId || !directSettings().folderInput || (hasDriveSession() && !currentFolderId())) return connectionSettings();
   if (!navigator.onLine) return showToast("請先連上網路", "error");
   if (state.authRequestInFlight) return showToast("正在等待 Google 登入");
@@ -2419,7 +2708,7 @@ function busyWorkspace() {
     state.zipBusy.photos || state.downloadingIds.size || state.deletingNoteIds.size || state.renameBusy;
 }
 function canSwitch() {
-  if (busyWorkspace() || state.authRequestInFlight || state.googleSetupBusy) {
+  if (busyWorkspace() || state.authRequestInFlight || state.googleSetupBusy || restoring) {
     showToast("請先完成目前的傳輸或編輯", "error");
     return false;
   }
@@ -3448,6 +3737,7 @@ async function uploadFileInChunks(file, session, onProgress) {
   const chunkSize = Number(session.chunkSizeBytes) || CONFIG.UPLOAD_CHUNK_BYTES;
   session.started = true;
   while (true) {
+    if (!hasDriveSession() && deviceRecord()) await restoreDevice();
     if (!hasDriveSession()) throw makeApiError("請重新登入後繼續",401);
     if (!navigator.onLine) throw new Error("網路已中斷，連線後可重試");
     try {
@@ -3469,7 +3759,10 @@ async function uploadFileInChunks(file, session, onProgress) {
       if (offset > high) { high = offset; stalls = 0; continue; }
       if (++stalls > 3) throw new Error("上傳沒有進展，請稍後重試");
     } catch (error) {
-      if (error.status === 401) expireDriveAuthorization();
+      if (error.status === 401) {
+        if (!session.renewed && deviceRecord() && await restoreDevice(true)) { session.renewed = true; probe = true; continue; }
+        expireDriveAuthorization();
+      }
       if (!(error.retryable || error.status >= 500 || error.status === 429) || ++stalls > 3) throw error;
       probe = true;
     }
@@ -3889,6 +4182,11 @@ function bootstrapGoogleLogin() {
   if (!canSwitch()) return;
   const values = validateGoogleSetup({ requireFolder: true });
   if (!values) return;
+  if (values.googleClientId !== state.googleClientId) {
+    stopAutoSession();
+    clearPersistedAuth();
+    state.user = null;
+  }
   if (values.googleClientId !== state.googleClientId || values.folderInput !== directSettings().folderInput) resetWorkspace();
   saveDirectSettings({
     googleClientId: values.googleClientId,
@@ -3916,6 +4214,7 @@ async function saveGoogleSetup(event) {
   const values = validateGoogleSetup({ requireFolder: true });
   if (!values) return;
   if (values.googleClientId !== state.googleClientId) {
+    stopAutoSession();
     expireDriveAuthorization();
     clearPersistedAuth();
   }
@@ -4053,6 +4352,39 @@ function wireDropTarget(target, onFiles) {
 }
 
 function initializeEvents() {
+  $("#auto-login").addEventListener("change",event=>{
+    const enabled = event.currentTarget.checked;
+    localStorage.setItem(AUTO_KEY,JSON.stringify(enabled));
+    if (!enabled) {
+      stopAutoSession();
+      clearPersistedAuth();
+      if (!hasDriveSession()) { state.user = null; state.profileOnly = false; resetWorkspace(); }
+    } else if (hasDriveSession()) {
+      localStorage.removeItem(BLOCK_KEY);
+      persistAuthSession();
+      if (service && canSwitch()) void requestGoogleSignIn();
+    }
+    renderAccount();
+    renderFileSurface();
+  });
+  $("#enable-device").addEventListener("click",()=>{if (canSwitch()) void requestGoogleSignIn();});
+  window.addEventListener("storage",event=>{
+    if (event.key === BLOCK_KEY && event.newValue === "1" || event.key === null ||
+        event.key === AUTH_SESSION_KEY && event.newValue && state.user?.id && readPersistedAuth()?.user?.id !== state.user.id) {
+      generation++;
+      clearTimeout(renewalTimer);
+      state.authRequestInFlight = false;
+      state.accessToken = "";
+      state.tokenExpiresAt = 0;
+      state.user = null;
+      state.canManage = false;
+      state.profileOnly = false;
+      resetWorkspace();
+      renderAccount();
+      updateOnlineStatus();
+      renderSettings();
+    }
+  });
   $$("[data-icon]").forEach(span => span.replaceWith(glyph(span.dataset.icon)));
   $("#site-origin").textContent = location.origin;
   $("#copy-storage-id").addEventListener("click",async () => {
@@ -4115,7 +4447,8 @@ function initializeEvents() {
     renderUploadQueue();
     renderVersionInfo();
     void checkForAppUpdate({ manual: false, autoApply: true });
-    void loadCurrent(true);
+    void resumeApp(true);
+    void loadGoogleIdentityServices({forceReload:state.googleIdentityStatus==="error"}).then(tryProfileLogin).catch(()=>{});
     showToast("網路已恢復");
   });
   window.addEventListener("offline", () => {
@@ -4133,8 +4466,11 @@ function initializeEvents() {
   });
   document.addEventListener("paste", handlePaste);
   document.addEventListener("keydown", handleCopyShortcut);
-  document.addEventListener("visibilitychange", foregroundRefresh);
-  window.addEventListener("pageshow", foregroundRefresh);
+  document.addEventListener("visibilitychange",()=>{
+    if (document.hidden) clearTimeout(renewalTimer);
+    else { void resumeApp(); void tryProfileLogin(); }
+  });
+  window.addEventListener("pageshow",event=>{ if (event.persisted) void resumeApp(true); });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       const open = $(".modal-backdrop:not([hidden])");
@@ -4272,8 +4608,8 @@ function initializeEvents() {
 
 async function initialize() {
   applyTheme(localStorage.getItem("drivedock_theme") || "dark", false);
-  void loadGoogleIdentityServices().catch(() => null);
-  const hint = readLocalJson("drivedock_profile_hint", null);
+  const identityReady = loadGoogleIdentityServices().catch(() => null);
+  const hint = autoAllowed() ? readLocalJson("drivedock_profile_hint", null) : null;
   if (hint?.name) {
     $("#account-name").textContent = hint.name;
     $("#account-status").textContent = "正在恢復登入…";
@@ -4296,6 +4632,7 @@ async function initialize() {
   initializeGoogleSignIn();
   if (state.canManage) await loadAdminSettings();
   state.booted = true;
+  void identityReady.then(tryProfileLogin);
   updateOnlineStatus();
   renderFileSurface();
   applyRoute();

@@ -1,0 +1,16 @@
+name = "drivedock-login"
+main = "login-worker.mjs"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+[vars]
+APP_ORIGIN = "https://lihe-source.github.io"
+GOOGLE_CLIENT_ID = "REPLACE_WITH_WEB_CLIENT_ID"
+
+[[durable_objects.bindings]]
+name = "SESSIONS"
+class_name = "LoginSession"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LoginSession"]

@@ -1,4 +1,4 @@
-/* DriveDock 3.3.0 — shared controls, settings, notes and gallery */
+/* DriveDock 3.4.0 — shared controls, settings, notes and gallery */
 :root{color-scheme:dark;--bg:#0d1524;--nav:#101b2e;--panel:#162236;--panel-strong:#1c2d47;--panel-soft:#131f32;--line:#2a3b53;--text:#f3f7fc;--muted:#a6b7cf;--accent:#78adff;--accent-strong:#94beff;--accent-soft:#1c3658;--button:#2469df;--danger:#ff8f9b;--danger-soft:#392337;--success:#66d7a0;--warning:#e9c274;--safe-bottom:env(safe-area-inset-bottom,0px);--safe-top:env(safe-area-inset-top,0px);--sidebar:210px;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans TC","PingFang TC",sans-serif;font-synthesis:none;font-size:16px;line-height:1.5}
 
 html[data-theme=light]{color-scheme:light;--bg:#f3f6fb;--nav:#f8faff;--panel:#fff;--panel-strong:#eaf1fb;--panel-soft:#f5f8fd;--line:#dce4ef;--text:#14243b;--muted:#526780;--accent:#225faf;--accent-strong:#124e9e;--accent-soft:#e4efff;--button:#286bd4;--danger:#b52341;--danger-soft:#fff0f2;--success:#08754c;--warning:#895c0b}
@@ -765,3 +765,8 @@ body:has(.transfer-card:not([hidden])) .toast-region{bottom:calc(160px + var(--s
   #page-settings:has(#connection-settings[open]) .settings-account:has(#settings-account-action[data-new]){display:none}
   #setup-client-id-help,#setup-folder-help,.setup-disclaimer{line-height:1.5}
 }
+
+.login-controls{padding:14px 16px;border:1px solid var(--line);background:var(--panel);border-radius:14px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.login-controls label{flex:1;min-width:min(100%,260px);min-height:46px;cursor:pointer}
+.login-controls small{line-height:1.55;margin-top:4px;max-width:48em}
+@media(max-width:600px){.login-controls button{width:100%}.login-controls label{gap:12px}.login-controls span{flex:1}}

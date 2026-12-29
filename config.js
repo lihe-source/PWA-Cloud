@@ -8,11 +8,13 @@
 window.DRIVEDOCK_CONFIG = Object.freeze({
   APP_NAME: "雲匣 DriveDock",
   GOOGLE_CLIENT_ID: "",
+  // 貼入本專案登入 Worker 的 HTTPS 網址（不要加路徑）；空白時維持純前端。
+  AUTH_SERVICE: "",
   DRIVE_FOLDER_ID: "",
   DRIVE_FOLDER_NAME: "",
   MAX_FILE_BYTES: 524288000,
   UPLOAD_CHUNK_BYTES: 8388608,
-  VERSION: "3.3.0",
-  BUILD_DATE: "2026-12-24",
-  CACHE_NAME: "drivedock-v3.3.0",
+  VERSION: "3.4.0",
+  BUILD_DATE: "2026-12-29",
+  CACHE_NAME: "drivedock-v3.4.0",
 });
